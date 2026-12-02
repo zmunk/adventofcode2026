@@ -133,5 +133,4 @@ int main() {
     return 0;
 }
 
-// gcc main.c -o out/main && ./out/main
-// echo main.c | entr -s 'gcc main.c -o out/main && ./out/main'
+// echo day1.c | entr -s 'gcc day1.c -o out/day1 && ./out/day1'
