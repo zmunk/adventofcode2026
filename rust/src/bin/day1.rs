@@ -70,4 +70,4 @@ fn main() {
     );
 }
 
-// cargo watch -x run
+// cargo watch -x 'run --bin day1'
