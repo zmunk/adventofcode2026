@@ -111,13 +111,14 @@ int main() {
 
     int counts[1000] = {0};
 
-    FILE* file = fopen("input.txt", "r");
+    FILE* file = fopen("../inputs/day1.txt", "r");
     char line[5];
     while (fgets(line, sizeof(line), file)) {
         long l = strtol(line, &end, 10);
         if (l >= 1000) return 1;
         counts[l] += 1;
     }
+    pclose(file);
 
     int res2[3] = {-1, -1, -1};
     get_top_three(counts, 1000, res2);

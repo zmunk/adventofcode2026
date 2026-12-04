@@ -55,14 +55,14 @@ fn main() {
     );
 
     println!("Top 3: {:?}",
-        sorted_by_count(&fs::read_to_string("../input.txt").unwrap())
+        sorted_by_count(&fs::read_to_string("../inputs/day1.txt").unwrap())
         .into_iter()
         .take(3)
         .fold(1, |acc, x| acc * x)
     );
 
     println!("Sample bottom 3: {:?}",
-        sorted_by_count(&fs::read_to_string("../input.txt").unwrap())
+        sorted_by_count(&fs::read_to_string("../inputs/day1.txt").unwrap())
             .into_iter()
             .rev()
             .take(3)
