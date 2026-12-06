@@ -28,10 +28,10 @@ int find_squares(char **grid, int w, int h) {
 
 int print_grid( char **grid, int w, int h, int row, int col, int highlights [4][2], char *highlight_color, int count, bool is_square) {
 
-    int screen_height = 80;
+    int screen_height = 40;
     printf("\e[3H");
     for (int row = 0; row < screen_height; row++) {
-        printf("    ");
+        // printf("    ");
         for (int col = 0; col < w; col++) {
             bool highlight = false;
             for (int i = 0; i < 4; i++) {
@@ -49,8 +49,8 @@ int print_grid( char **grid, int w, int h, int row, int col, int highlights [4][
         }
         printf("\n");
     }
-    printf("\e[%d;1H", screen_height+3);
-    printf("count: %d\n", count);
+    // printf("\e[%d;1H", screen_height+3);
+    // printf("count: %d\n", count);
     return 0;
 }
 
@@ -162,7 +162,7 @@ int main() {
         row++;
     }
     printf("part1: %d\n", find_squares(grid, num_cols, num_rows));
-    printf("par2: %d\n", find_squares_v2(grid, num_cols, num_rows));
+    printf("part2: %d\n", find_squares_v2(grid, num_cols, num_rows));
 }
 
 // echo day3.c | entr -s 'gcc day3.c -o out/day3 && ./out/day3'
