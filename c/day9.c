@@ -166,6 +166,130 @@ int find_traces(char **grid, int w, int h) {
     return modified;
 }
 
+int find_traces_v2(char **grid, int w, int h) {
+    int modified = false;
+    for (int i = 0; i < h; i++) {
+        for (int j = 0; j < w; j++) {
+            int c = grid[i][j];
+            if (c != '.') continue;
+            enum Connection above = UNKNOWN;
+            enum Connection below = UNKNOWN;
+            enum Connection left = UNKNOWN;
+            enum Connection right = UNKNOWN;
+
+            int known_count = 0;
+            int connected_sides = 0;
+            int unconnected_sides = 0;
+
+            if (
+                i == 0 ||
+                grid[i - 1][j] == '#' ||
+                grid[i - 1][j] == 'J' ||
+                grid[i - 1][j] == 'L' ||
+                grid[i - 1][j] == '-'
+            ) {
+                above = UNCONNECTED;
+                unconnected_sides++;
+            } else if (
+                grid[i - 1][j] == 'F' ||
+                grid[i - 1][j] == '7' ||
+                grid[i - 1][j] == '|'
+
+            ) {
+                above = CONNECTED;
+                connected_sides++;
+            } else {
+                known_count++;
+            }
+
+            if (
+                i == h - 1 ||
+                grid[i + 1][j] == '#' ||
+                grid[i + 1][j] == 'F' ||
+                grid[i + 1][j] == '7' ||
+                grid[i + 1][j] == '-'
+            ) {
+                below = UNCONNECTED;
+                unconnected_sides++;
+            } else if (
+                grid[i + 1][j] == 'J' ||
+                grid[i + 1][j] == 'L' ||
+                grid[i + 1][j] == '|'
+            ) {
+                below = CONNECTED;
+                connected_sides++;
+            } else {
+                known_count++;
+            }
+
+            if (
+                j == 0 ||
+                grid[i][j - 1] == '#' ||
+                grid[i][j - 1] == 'J' ||
+                grid[i][j - 1] == '7' ||
+                grid[i][j - 1] == '|'
+            ) {
+                left = UNCONNECTED;
+                unconnected_sides++;
+            } else if (
+                grid[i][j - 1] == 'F' ||
+                grid[i][j - 1] == 'L' ||
+                grid[i][j - 1] == '-'
+            ) {
+                left = CONNECTED;
+                connected_sides++;
+            } else {
+                known_count++;
+            }
+
+            if (
+                j == w - 1 ||
+                grid[i][j + 1] == '#' ||
+                grid[i][j + 1] == 'F' ||
+                grid[i][j + 1] == 'L' ||
+                grid[i][j + 1] == '|'
+
+            ) {
+                right = UNCONNECTED;
+                unconnected_sides++;
+            } else if (
+                grid[i][j + 1] == 'J' ||
+                grid[i][j + 1] == '7' ||
+                grid[i][j + 1] == '-'
+
+            ) {
+                right = CONNECTED;
+                connected_sides++;
+            } else {
+                known_count++;
+            }
+
+            if (right == CONNECTED) {
+                if (above == CONNECTED)      grid[i][j] = 'L';
+                else if (below == CONNECTED) grid[i][j] = 'F';
+                else if (left == CONNECTED)  grid[i][j] = '-';
+            } else if (left == CONNECTED) {
+                if (above == CONNECTED)      grid[i][j] = 'J';
+                else if (below == CONNECTED) grid[i][j] = '7';
+            } else if (above == CONNECTED
+                    && below == CONNECTED)   grid[i][j] = '|';
+
+            if (right == UNCONNECTED) {
+                if (above == UNCONNECTED)      grid[i][j] = '7';
+                else if (below == UNCONNECTED) grid[i][j] = 'J';
+                else if (left == UNCONNECTED)  grid[i][j] = '|';
+            } else if (left == UNCONNECTED) {
+                if (above == UNCONNECTED)      grid[i][j] = 'F';
+                else if (below == UNCONNECTED) grid[i][j] = 'L';
+            } else if (above == UNCONNECTED
+                    && below == UNCONNECTED)   grid[i][j] = '-';
+
+            if (grid[i][j] != '.') modified = true;
+        }
+    }
+    return modified;
+}
+
 void update_print_time(Number *acc, int position_factor, int scalar) {
     Number p = new_number(position_factor);
     Number s = new_number(scalar);
@@ -283,7 +407,7 @@ int main() {
 
     free(contents);
 
-    print_grid(grid, w, h);
+    // print_grid(grid, w, h);
 
     int num_steps = 0;
     modified = true;
@@ -301,7 +425,7 @@ int main() {
     free_number(p);
     // printf("Print time: %d\n", get_print_time(grid, w, h));
     printf("num_steps: %d\n", num_steps);
-    printf("(%d, %d)\n", w, h);
+    // printf("(%d, %d)\n", w, h);
 
 
     // free grid
