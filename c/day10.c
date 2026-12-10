@@ -1,0 +1,354 @@
+#include <stdlib.h>
+#include <string.h>
+#include <stdio.h>
+#include <stdbool.h>
+#include <assert.h>
+
+const char **parse_grid(char *inp, int *w, int *h) {
+    char *line = strtok(strdup(inp), "\n");
+    *h = 0;
+    *w = strlen(line);
+    while (line != NULL) {
+        (*h)++;
+        line = strtok(NULL, "\n");
+    }
+    char **grid = (char**)malloc(*h * sizeof(char*));
+
+    line = strtok(strdup(inp), "\n");
+
+    int row = 0;
+    while (line != NULL) {
+        grid[row] = (char*)malloc(*w * sizeof(char) + 1);
+        memcpy(grid[row], line, *w);
+        line = strtok(NULL, "\n");
+        row++;
+    }
+
+    return (const char **)grid;
+}
+
+void get_grid_dimensions(char **inp, int *w, int *h) {
+    char *line;
+    *h = 0;
+    while ((line = strsep(inp, "\n")) != NULL && strlen(line) > 0) {
+        *w = strlen(line);
+        (*h)++;
+    }
+}
+
+const char **parse_grid_v2(char **str, int w, int h) {
+    char **grid = malloc(h * sizeof(char*));
+    char *line;
+    // char *line = strtok(*inp, "\n");
+
+    // line = 
+    for (int row = 0; row < h; row++) {
+        grid[row] = (char*)malloc(w + 1);
+        memcpy(grid[row], strtok_r(*str, "\n", str), w);
+        // line = strtok(NULL, "\n");
+    }
+    // line = strtok(NULL, "\n");
+    // *inp = line;
+
+    return (const char **)grid;
+
+}
+
+char *print_3_lines(char **str) {
+    char *line;
+    for (int i = 0; i < 3; i++) {
+        printf("line: %s\n", strtok_r(*str, "\n", str));
+    }
+    return line;
+}
+
+
+
+void free_grid(char **grid, int h) {
+    for (int i = 0; i < h; i++)
+        free(grid[i]);
+    free(grid);
+}
+
+void free_grid_int(int **grid, int h) {
+    for (int i = 0; i < h; i++)
+        free(grid[i]);
+    free(grid);
+}
+
+int print_grid(const char **grid, int w, int h) {
+    int screen_height = 80;
+    if (h > screen_height) h = screen_height;
+    for (int row = 0; row < h; row++) {
+        for (int col = 0; col < w; col++) {
+            printf("\e[90m" "%c" "\e[0m", grid[row][col]); // grey
+        }
+        printf("\n");
+    }
+    return 0;
+}
+
+int **create_value_grid(int w, int h) {
+    int **grid = malloc(h * w * sizeof(int));
+
+    for (int i = 0; i < h; i++) {
+        grid[i] = malloc(w * sizeof(int));
+        for (int j = 0; j < w; j++)
+            grid[i][j] = -1;
+    }
+
+    return grid;
+}
+
+bool check_for_movement(const char **grid, int **value_grid, int w, int h) {
+    bool modified = false;
+    for (int i = 0; i < h; i++) {
+        for (int j = 0; j < w; j++) {
+
+            bool debugging = false;
+
+            // if (i == 5 && j == 4) {
+            //     debugging = true;
+            // }
+
+            if (debugging) {
+                printf("i, j: %d, %d\n", i, j);
+                printf("grid[i][j]: %c\n", grid[i][j]);
+                printf("value_grid[i][j]: %d\n", value_grid[i][j]);
+            }
+
+            if (grid[i][j] == 'S') {
+
+                if (value_grid[i][j] != 0) {
+                    value_grid[i][j] = 0;
+                    modified = true;
+                }
+
+                bool verbose = false;
+                if (verbose) {
+                    printf("S at (%d, %d)\n", i, j);
+                    printf("val(S): %d\n", value_grid[i][j]);
+                    if (i > 0 && grid[i - 1][j] == '.')
+                        printf("Empty above\n");
+                    if (i < h - 1 && grid[i + 1][j] == '.')
+                        printf("Empty below\n");
+                    if (j > 0 && grid[i][j - 1] == '.')
+                        printf("Empty empty to the left\n");
+                    if (j < w - 1 && grid[i][j + 1] == '.')
+                        printf("Empty empty to the right\n");
+                    printf("\n");
+                }
+
+            } else if (grid[i][j] == '.' || grid[i][j] == '@') {
+
+                int neighbor_val = -1;
+
+                if (i > 0) {
+                    int v = value_grid[i - 1][j];
+                    if (debugging) printf("value_grid[i - 1][j]: %d\n", v);
+                    if (v != -1 && (neighbor_val == -1 || v < neighbor_val))
+                        neighbor_val = v;
+                }
+
+                if (i < h - 1) {
+                    int v = value_grid[i + 1][j];
+                    if (debugging) printf("value_grid[i + 1][j]: %d\n", v);
+                    if (v != -1 && (neighbor_val == -1 || v < neighbor_val))
+                        neighbor_val = v;
+                }
+
+                if (j > 0) {
+                    int v = value_grid[i][j - 1];
+                    if (debugging) printf("value_grid[i][j - 1]: %d\n", v);
+                    if (v != -1 && (neighbor_val == -1 || v < neighbor_val))
+                        neighbor_val = v;
+                }
+
+                if (j < w - 1) {
+                    int v = value_grid[i][j + 1];
+                    if (debugging) printf("value_grid[i][j + 1]: %d\n", v);
+                    if (v != -1 && (neighbor_val == -1 || v < neighbor_val))
+                        neighbor_val = v;
+                }
+                if (debugging) printf("neighbor_val: %d\n", neighbor_val);
+
+                if (neighbor_val != -1 && (value_grid[i][j] == -1 || neighbor_val + 1 < value_grid[i][j])) {
+                    modified = true;
+                    value_grid[i][j] = neighbor_val + 1;
+                    if (debugging) printf("value_grid[i][j]: %d\n", value_grid[i][j]);
+                }
+
+            }
+
+        }
+    }
+    return modified;
+
+}
+
+int get_region_value(const char **grid, const int **value_grid, int w, int h) {
+    int res = 0;
+    for (int i = 0; i < h; i++) {
+        for (int j = 0; j < w; j++) {
+            if (grid[i][j] == '@') {
+                assert(value_grid[i][j] != -1);
+                res += value_grid[i][j];
+            }
+        }
+    }
+    return res;
+}
+
+
+int foo() {
+    char *sample =
+        "###################\n"
+        "#@#...#@....#@....#\n"
+        "#.#.#.#.###.#.#####\n"
+        "#...#.#.#.#.#.#...#\n"
+        "#.#####.#.#.#.#.#.#\n"
+        "#....S#...#S#...#S#\n"
+        "###################\n";
+
+    int w, h;
+
+    const char **grid = parse_grid(sample, &w, &h);
+
+    int **value_grid = create_value_grid(w, h);
+
+    while(check_for_movement(grid, value_grid, w, h));
+    printf("%d\n", get_region_value(grid, (const int**)value_grid, w, h));
+
+    free_grid_int(value_grid, h);
+    free_grid((char **)grid, h);
+
+
+    // char *sparse = strdup(sample2);
+
+    // get_grid_dimensions(&sdim, &w, &h);
+    // grid = parse_grid_v2(sparse, w, h);
+    //
+    // print_grid(grid, w, h);
+
+    // get_grid_dimensions(sdim, &w, &h);
+    // printf("w: %d\n", w);
+    // printf("h: %d\n", h);
+    // grid = parse_grid_v2(sparse, w, h);
+    //
+    // print_grid(grid, w, h);
+
+    // free(sparse);
+}
+
+char *read_file(char filename[]) {
+    char *contents = (char*)malloc(1);
+    FILE* file = fopen(filename, "r");
+    char buffer[150];
+    contents[0] = '\0';
+    while (fgets(buffer, sizeof(buffer), file)) {
+        contents = (char*)realloc(contents, strlen(contents) + strlen(buffer) + 1);
+        strcat(contents, buffer);
+    }
+    fclose(file);
+    return contents;
+}
+
+int main() {
+
+
+    char *sample2 =
+        "###################\n"
+        "#@#...#@....#@....#\n"
+        "#.#.#.#.###.#.#####\n"
+        "#...#.#.#.#.#.#...#\n"
+        "#.#####.#.#.#.#.#.#\n"
+        "#....S#...#S#...#S#\n"
+        "###################\n"
+        "\n"
+        "#########################\n"
+        "#@..#.#@....#@..#.#@....#\n"
+        "#.###.#.#####.#.#.#####.#\n"
+        "#.....#.#...#.#.#.#.#...#\n"
+        "#####.#.#.###.###.#.#.###\n"
+        "#....S#....S#....S#....S#\n"
+        "#########################\n"
+        "\n"
+        "#########################\n"
+        "#@..#...#@....#.#@......#\n"
+        "#.#.#.#.#.#####.#.#.#####\n"
+        "#.#...#.#.#.....#.#.....#\n"
+        "#.#######.#.###.#.#####.#\n"
+        "#...#...#.#...#.#.#...#.#\n"
+        "#.#.#.###.###.#.#.###.#.#\n"
+        "#.#....S#.....#S#...#..S#\n"
+        "#########################\n";
+
+
+    char *sdim = strdup(sample2);
+    char *sparse = strdup(sample2);
+
+    char *sdim_orig = sdim;
+    char *sparse_orig = sparse;
+
+    int w, h;
+    const char **grid;
+    int **value_grid;
+
+    for (int i = 0; i < 3; i++) {
+        get_grid_dimensions(&sdim, &w, &h);
+        printf("dim: (%d, %d)\n", w, h);
+        grid = parse_grid_v2(&sparse, w, h);
+        print_grid(grid, w, h);
+
+        value_grid = create_value_grid(w, h);
+
+        while(check_for_movement(grid, value_grid, w, h));
+
+        printf("%d\n", get_region_value(grid, (const int**)value_grid, w, h));
+
+        free_grid_int(value_grid, h);
+        free_grid((char **)grid, h);
+
+        printf("----\n");
+    }
+
+    free(sparse_orig);
+    free(sdim_orig);
+
+    char *contents = read_file("../inputs/day10.txt");
+
+    sdim = strdup(contents);
+    sparse = strdup(contents);
+
+    sdim_orig = sdim;
+    sparse_orig = sparse;
+
+    int acc = 1;
+    for (int i = 0; i < 5; i++) {
+        get_grid_dimensions(&sdim, &w, &h);
+        printf("dim: (%d, %d)\n", w, h);
+        grid = parse_grid_v2(&sparse, w, h);
+
+        value_grid = create_value_grid(w, h);
+
+        while(check_for_movement(grid, value_grid, w, h));
+
+        int region_value = get_region_value(grid, (const int**)value_grid, w, h);
+        printf("%d\n", region_value);
+
+        acc *= region_value;
+        printf("acc: %d\n", acc);
+
+        free_grid_int(value_grid, h);
+        free_grid((char **)grid, h);
+
+        printf("----\n");
+    }
+
+    free(sparse_orig);
+    free(sdim_orig);
+    free(contents);
+
+
+
+}
