@@ -86,6 +86,7 @@ void add_digits_mut(Digit *target, Digit *num, bool carry) {
 
 void subtract_mut(Number *target, Number *num);
 bool subtract_digits_mut(Digit *target, Digit *num);
+void trim_leading_zeros(Digit *num);
 
 void add_mut(Number *target, Number *num) {
     if ((target->neg && !num->neg) || (!target->neg && num->neg)) {
@@ -95,6 +96,7 @@ void add_mut(Number *target, Number *num) {
     } else {
         add_digits_mut(target->first_digit, num->first_digit, false);
     }
+    trim_leading_zeros(target->first_digit);
 }
 
 void print_number(Number n);
@@ -154,7 +156,6 @@ bool subtract_digits_mut_impl(Digit *target, Digit *num, bool carry) {
 }
 
 void complement_mut(Digit *num, bool carry);
-void trim_leading_zeros(Digit *num);
 
 // returns true if result is negative
 bool subtract_digits_mut(Digit *target, Digit *num) {
@@ -200,6 +201,7 @@ void subtract_mut(Number *target, Number *num) {
     } else {
         add_digits_mut(target->first_digit, num->first_digit, false);
     }
+    trim_leading_zeros(target->first_digit);
 }
 
 
@@ -237,6 +239,14 @@ void test_subtraction(void) {
         Number b = new_number(132);
         subtract_mut(&a, &b);
         assert(strcmp(format_number(a), "-90") == 0);
+    }
+    {
+        Number a = new_number(1538);
+        Number b = new_number(1538);
+        subtract_mut(&a, &b);
+        printf("format_number(a): %s\n", format_number(a));
+        assert(strcmp(format_number(a), "0") == 0);
+
     }
 }
 
