@@ -49,7 +49,7 @@ Number new_number(int n) {
     return (Number){ .first_digit = first_digit, .neg = neg };
 }
 
-Number parse_number(char *s) {
+Number new_number_from_str(char *s) {
     int len = strlen(s);
     Digit *first_digit = new_digit(s[len - 1] - '0');
     Digit *dig = first_digit;
@@ -150,10 +150,17 @@ void test_addition(void) {
     }
 
     {
-        Number a = parse_number("-7007540803");
+        Number a = new_number_from_str("-7007540803");
         Number b = new_number(2962);
         add_mut(&a, &b);
         assert(strcmp(format_number(a), "-7007537841") == 0);
+    }
+
+    {
+        Number a = new_number_from_str("-488");
+        Number b = new_number_from_str("954353850");
+        add_mut(&a, &b);
+        assert(strcmp(format_number(a), "954353362") == 0);
     }
 
 }
@@ -240,7 +247,6 @@ void test_subtraction(void) {
         subtract_mut(&a, &b);
         assert(strcmp(format_number(a), "14") == 0);
     }
-    printf("test 1 passed\n");
 
     {
         Number a = new_number(58);
@@ -248,7 +254,6 @@ void test_subtraction(void) {
         subtract_mut(&a, &b);
         assert(strcmp(format_number(a), "-14") == 0);
     }
-    printf("test 2 passed\n");
 
     {
         Number a = new_number(-58);
@@ -256,7 +261,6 @@ void test_subtraction(void) {
         subtract_mut(&a, &b);
         assert(strcmp(format_number(a), "-130") == 0);
     }
-    printf("test 3 passed\n");
 
     {
         Number a = new_number(0);
@@ -264,7 +268,6 @@ void test_subtraction(void) {
         subtract_mut(&a, &b);
         assert(strcmp(format_number(a), "73") == 0);
     }
-    printf("test 4 passed\n");
 
     {
         Number a = new_number(42);
@@ -272,8 +275,6 @@ void test_subtraction(void) {
         subtract_mut(&a, &b);
         assert(strcmp(format_number(a), "-90") == 0);
     }
-
-    printf("test 5 passed\n");
 
     {
         Number a = new_number(1538);
@@ -283,7 +284,6 @@ void test_subtraction(void) {
         assert(strcmp(format_number(a), "0") == 0);
 
     }
-    printf("test 6 passed\n");
 }
 
 // multiple num by scalar and add to dest

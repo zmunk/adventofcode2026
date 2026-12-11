@@ -35,3 +35,4 @@ int parse_number(char *inp, int *num, char end) {
     free(buf);
     return ind;
 }
+

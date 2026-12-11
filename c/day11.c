@@ -112,15 +112,15 @@ int compare_numbers(Number a, Number b) {
     if (a.neg && b.neg) cmp = -cmp;
     return cmp;
 }
-
+// 4833611499
 void part1(char *inp, bool verbose) {
     int i = 0;
 
     Number n = new_number(2026);
     Number *acc = &n;
-    // Number next_acc;
-    // int acc = 2026;
     int line_num = 0;
+    // while (line_num < 12) {
+    // for (int j = 0; j <
     while (inp[i] != '\0') {
 
         if (verbose) printf("line_num: %d\n", line_num);
@@ -128,56 +128,52 @@ void part1(char *inp, bool verbose) {
         i += parse_literal(&(inp[i]), "acc = ");
 
         Number *next_acc = copy_number(*acc);
-        Number addend;
+        // Number addend;
+        char *addendstr = malloc(0);
 
-        int x;
+        // int x;
+
+        char *operation = malloc(30);
 
         // 'acc + <num>' or '<num> - acc'
         if (inp[i] == 'a') {
             i += parse_literal(&(inp[i]), "acc + ");
-            i += parse_number_v2(&(inp[i]), &x, " \n");
-            if (x > 0) {
-                if (verbose) printf("  Operation: acc + %d\n", x);
-            } else {
-                if (verbose) printf("  Operation: acc - %d\n", -x);
-            }
+            i += parse_v2(&(inp[i]), &addendstr, " \n");
+            // addend = new_number_from_str(addendstr);
+            // i += parse_number_v2(&(inp[i]), &x, " \n");
+            sprintf(operation, "%s + %s", format_number(*acc), addendstr);
+            // if (x > 0) {
+            //     if (verbose) printf("  Operation: acc + %d\n", x);
+            // } else {
+            //     if (verbose) printf("  Operation: acc - %d\n", -x);
+            // }
 
 
         } else {
-            i += parse_number_v2(&(inp[i]), &x, " ");
+            // i += parse_number_v2(&(inp[i]), &x, " ");
+            i += parse_v2(&(inp[i]), &addendstr, " ");
             i++;
             i += parse_literal(&(inp[i]), "- acc");
-            if (verbose) printf("  Operation: %d - acc\n", x);
+            sprintf(operation, "%s - %s", addendstr, format_number(*acc));
+            // sprintf(operation, "%d - acc\n", x);
+            // if (verbose) printf("  Operation: %d - acc\n", x);
 
-            if (verbose) {
-                printf("before flipping: ");
-                print_number(*next_acc);
-            }
+            // if (verbose) {
+            //     printf("before flipping: ");
+            //     print_number(*next_acc);
+            // }
             next_acc->neg = !next_acc->neg;
-            if (verbose) {
-                printf("after flipping: ");
-                print_number(*next_acc);
-            }
+            // if (verbose) {
+            //     printf("after flipping: ");
+            //     print_number(*next_acc);
+            // }
         }
 
-        addend = new_number(x);
+        Number addend = new_number_from_str(addendstr);
 
-        if (verbose) {
-            printf("before adding:\n");
-            printf("  next_acc: ");
-            print_number(*next_acc);
-            printf("  addend: ");
-            print_number(addend);
-        }
+        free(addendstr);
+        // Number addend = new_number(x);
         add_mut(next_acc, &addend);
-        if (verbose) {
-            printf("after adding:\n");
-            printf("  next_acc: ");
-            print_number(*next_acc);
-            printf("  addend: ");
-            print_number(addend);
-        }
-
         free_number(addend);
 
         bool pass = true;
@@ -193,24 +189,43 @@ void part1(char *inp, bool verbose) {
             i++;
             i += parse_literal(&(inp[i]), " ");
 
-            int ref;
-            i += parse_number_v2(&(inp[i]), &ref, " \n");
+            // int ref;
+            // i += parse_number_v2(&(inp[i]), &ref, " \n");
+            char *refstr = malloc(0);
+            i += parse_v2(&(inp[i]), &refstr, " \n");
+            // printf("refstr: %s\n", refstr);
+            Number ref = new_number_from_str(refstr);
 
-            if (verbose) printf("  Condition: acc %c %d\n", cmp, ref);
+            // Number ref_num = new_number(ref);
+            // printf("ref: %s\n", format_number(ref));
+            int cmp_res = compare_numbers(*acc, ref);
 
-            Number ref_num = new_number(ref);
+            free_number(ref);
 
-            if (cmp == '>') {
-                if (compare_numbers(*acc, ref_num) != 1)
-                    pass = false;
-            } else {
-                if (compare_numbers(*acc, ref_num) != -1)
-                    pass = false;
+            if (cmp == '>' && cmp_res != 1 || cmp == '<' && cmp_res != -1)
+                pass = false;
+
+            if (verbose) {
+                printf("  Condition: acc %c %s", cmp, refstr);
+                if (pass) {
+                    printf(" [pass]");
+                } else {
+                    printf(" [fail]");
+                }
+                printf("\n");
             }
 
-            free_number(ref_num);
+            free(refstr);
+
 
         }
+
+        if (verbose) {
+            if (pass) {
+                printf("  Operation: %s\n", operation);
+            }
+        }
+        free(operation);
 
         Number *to_free = next_acc;
         if (pass) {
@@ -219,8 +234,10 @@ void part1(char *inp, bool verbose) {
         }
 
         if (verbose) {
-            printf("acc: ");
-            print_number(*acc);
+            if (pass) {
+                printf("  = ");
+                print_number(*acc);
+            }
         }
 
         free_number(*to_free);
@@ -235,210 +252,10 @@ void part1(char *inp, bool verbose) {
     free_number(*acc);
 }
 
-// void add_mut_v2(Number *target, Number *num) {
-//     if (target->neg && !num->neg) {
-//         printf("target < 0 && num > 0\n");
-//     }
-//     if ((target->neg && !num->neg) || (!target->neg && num->neg)) {
-//         // one of target and num is negative, the other is 0 or positive
-//         bool flipped = subtract_digits_mut(target->first_digit, num->first_digit);
-//         if (flipped) target->neg = !target->neg;
-//     } else {
-//         add_digits_mut(target->first_digit, num->first_digit, false);
-//     }
-//     trim_leading_zeros(target->first_digit);
-// }
-//
-// // subtract num from target in place
-// // returns true if overflow
-// // assumes both numbers are positive
-// bool subtract_digits_mut_impl_v2(Digit *target, Digit *num, bool carry, int depth) {
-//     assert(target != NULL);
-//
-//     for (int i = 0; i < depth; i++) printf("  ");
-//     printf("target = %d\n", target->val);
-//
-//     if (num == NULL) {
-//         for (int i = 0; i < depth; i++) printf("  ");
-//         printf("num = NULL\n");
-//     } else {
-//         for (int i = 0; i < depth; i++) printf("  ");
-//         printf("num = %d\n", num->val);
-//     }
-//
-//     for (int i = 0; i < depth; i++) printf("  ");
-//     printf("carry: %d\n", carry);
-//
-//     if (num == NULL && !carry) {
-//         return false;
-//     }
-//
-//     int sum = target->val;
-//     if (num != NULL) sum -= num->val;
-//     if (carry) sum -= 1;
-//
-//     for (int i = 0; i < depth; i++) printf("  ");
-//     printf("carry: %d\n", carry);
-//
-//     for (int i = 0; i < depth; i++) printf("  ");
-//     printf("sum: %d\n", sum);
-//
-//     assert(sum >= -10 && sum < 10);
-//     carry = sum < 0;
-//     if (carry) sum += 10;
-//     target->val = sum;
-//
-//     for (int i = 0; i < depth; i++) printf("  ");
-//     printf("carry: %d\n", carry);
-//
-//     if (num != NULL) num = num->next;
-//
-//     if (depth == 2) {
-//         for (int i = 0; i < depth; i++) printf("  ");
-//         printf("exiting early\n");
-//         for (int i = 0; i < depth; i++) printf("  ");
-//         printf("carry: %d\n", carry);
-//         for (int i = 0; i < depth; i++) printf("  ");
-//         printf("sum: %d\n", sum);
-//         if (num == NULL) {
-//             for (int i = 0; i < depth; i++) printf("  ");
-//             printf("num = NULL\n");
-//         } else {
-//             for (int i = 0; i < depth; i++) printf("  ");
-//             printf("num != NULL\n");
-//         }
-//
-//         // return true;
-//     }
-//
-//     // if (num == NULL) {
-//     //     if (target->next == NULL) {
-//     //         assert(carry == 0 || carry == 1);
-//     //         return carry;
-//     //         // return carry
-//     //     } else {
-//     //         // go deeper
-//     //     }
-//     // } else {
-//     //     // go deeper
-//     // }
-//
-//     if (num == NULL && target->next == NULL) {
-//         assert(carry == 0 || carry == 1);
-//         return carry;
-//     }
-//
-//     bool a = subtract_digits_mut_impl_v2(get_next_digit(target), num, carry, depth+1);
-//     for (int i = 0; i < depth; i++) printf("  ");
-//     printf("received: %d\n", a);
-//     return a;
-//     // }
-    // return carry;
-// }
 
 int main() {
-    // {
-    //     Number a = new_number(58);
-    //     Number b = new_number(72);
-    //
-    //     // subtract_mut(&a, &b);
-    //
-    //     // bool overflow = subtract_digits_mut_impl(a.first_digit, b.first_digit, false);
-    //
-    //     bool overflow = subtract_digits_mut_impl_v2(a.first_digit, b.first_digit, false, 0);
-    //
-    //     printf("overflow: %d\n", overflow);
-    //     // if (!overflow) return false;
-    //     complement_mut(a.first_digit, false);
-    //     a.neg = !a.neg;
-    //     // trim_leading_zeros(target);
-    //     // return true;
-    //
-    //     printf("  a: ");
-    //     print_number(a);
-    //     assert(strcmp(format_number(a), "-14") == 0);
-    // }
-
     test_subtraction();
     test_addition();
-    // Number a = parse_number("-7007540803");
-    // Number b = new_number(2962);
-
-    // add_mut_v2(&a, &b);
-    // assert(strcmp(format_number(a), "-7007537841") == 0);
-
-    // bool flipped = subtract_digits_mut(a.first_digit, b.first_digit);
-    // printf("flipped: %d\n", flipped);
-
-    // bool overflow = subtract_digits_mut_impl_v2(a.first_digit, b.first_digit, false, 0);
-    // printf("overflow: %d\n", overflow);
-    //
-    // printf("  a: ");
-    // print_number(a);
-    //
-    // complement_mut(a.first_digit, false);
-    // // trim_leading_zeros(target);
-    //
-    // printf("  a: ");
-    // print_number(a);
-    //
-    // return 0;
-
-    // test_addition();
-// before adding:
-//   next_acc: -7007540803
-//   addend: 2962
-// after adding:
-//   next_acc: 2992452159
-//   addend: 2962
-// acc: 2992452159
-//
-    // // Number a = new_number(-7007540803);
-    // char *a_str = "-7007540803";
-    // Digit *first_digit = new_digit(a_str[strlen(a_str) - 1] - '0');
-    // Digit *dig = first_digit;
-    // bool neg = false;
-    // for (int i = strlen(a_str) - 2; i >= 0; i--) {
-    //     if (a_str[i] == '-') {
-    //         neg = true;
-    //         break;
-    //     } else {
-    //         dig->next = new_digit(a_str[i] - '0');
-    //         dig = dig->next;
-    //     }
-    // }
-    // Number a = (Number){ .first_digit = first_digit, .neg = neg };
-
-    // dig->next = new_digit(0);
-    // dig = dig->next;
-    // dig->next = new_digit(8);
-    // dig = dig->next;
-    // dig->next = new_digit(0);
-    // dig = dig->next;
-    // dig->next = new_digit(4);
-    // dig = dig->next;
-    // dig->next = new_digit(5);
-    // dig = dig->next;
-    // dig->next = new_digit(7);
-    // dig = dig->next;
-    // dig->next = new_digit(0);
-    // dig = dig->next;
-    // dig->next = new_digit(0);
-    // dig = dig->next;
-    // dig->next = new_digit(7);
-    // printf("  a: ");
-    // print_number(a);
-
-    //
-    // Number *aptr = &a;
-    // Number b = new_number(2962);
-    // add_mut(aptr, &b);
-    // printf("  a: ");
-    // print_number(*aptr);
-
-    // add_mut(next_acc, &addend);
-
-    // return 0;
 
     char *sample =
         "acc = acc + 48 if acc < 460\n"
@@ -454,10 +271,9 @@ int main() {
         "acc = 4769 - acc if acc < 2385\n"
         "acc = acc + -359\n";
 
-    char *inp = sample;
-
-    // assert(part1(sample, false) == 3545);
-    part1(sample, true);
+    // char *inp = sample;
+    // // assert(part1(sample, false) == 3545);
+    // part1(sample, true);
 
     char *contents = read_file("../inputs/day11.txt");
     part1(contents, true);
