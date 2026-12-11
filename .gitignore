@@ -2,3 +2,5 @@
 out/
 
 rust/target/
+AGENTS.md
+.pi/
