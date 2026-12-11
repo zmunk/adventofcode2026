@@ -66,6 +66,19 @@ Number new_number_from_str(char *s) {
     return (Number){ .first_digit = first_digit, .neg = neg };
 }
 
+Number *copy_number(Number n) {
+    Digit *src = n.first_digit;
+    Digit *new = new_digit(src->val);
+    Digit *first_digit = new;
+
+    while ((src = src->next))
+        new = new->next = new_digit(src->val);
+
+    Number *new_num = malloc(sizeof(Number));
+    *new_num = (Number){ .first_digit = first_digit, .neg = n.neg };
+    return new_num;
+}
+
 ///// utility functions /////
 
 // if no next node, create node, then return it
@@ -116,51 +129,49 @@ void add_mut(Number *target, Number *num) {
     trim_leading_zeros(target->first_digit);
 }
 
-void print_number(Number n);
-char *format_number(Number n);
-void debug_number(Number n);
+char *fmtnum(Number n);
 
 void test_addition(void) {
     {
         Number a = new_number(72);
         Number b = new_number(58);
         add_mut(&a, &b);
-        assert(strcmp(format_number(a), "130") == 0);
+        assert(strcmp(fmtnum(a), "130") == 0);
     }
 
     {
         Number a = new_number(-72);
         Number b = new_number(-58);
         add_mut(&a, &b);
-        assert(strcmp(format_number(a), "-130") == 0);
+        assert(strcmp(fmtnum(a), "-130") == 0);
     }
 
     {
         Number a = new_number(0);
         Number b = new_number(-15);
         add_mut(&a, &b);
-        assert(strcmp(format_number(a), "-15") == 0);
+        assert(strcmp(fmtnum(a), "-15") == 0);
     }
 
     {
         Number a = new_number(-72);
         Number b = new_number(58);
         add_mut(&a, &b);
-        assert(strcmp(format_number(a), "-14") == 0);
+        assert(strcmp(fmtnum(a), "-14") == 0);
     }
 
     {
         Number a = new_number_from_str("-7007540803");
         Number b = new_number(2962);
         add_mut(&a, &b);
-        assert(strcmp(format_number(a), "-7007537841") == 0);
+        assert(strcmp(fmtnum(a), "-7007537841") == 0);
     }
 
     {
         Number a = new_number_from_str("-488");
         Number b = new_number_from_str("954353850");
         add_mut(&a, &b);
-        assert(strcmp(format_number(a), "954353362") == 0);
+        assert(strcmp(fmtnum(a), "954353362") == 0);
     }
 
 }
@@ -245,43 +256,42 @@ void test_subtraction(void) {
         Number a = new_number(72);
         Number b = new_number(58);
         subtract_mut(&a, &b);
-        assert(strcmp(format_number(a), "14") == 0);
+        assert(strcmp(fmtnum(a), "14") == 0);
     }
 
     {
         Number a = new_number(58);
         Number b = new_number(72);
         subtract_mut(&a, &b);
-        assert(strcmp(format_number(a), "-14") == 0);
+        assert(strcmp(fmtnum(a), "-14") == 0);
     }
 
     {
         Number a = new_number(-58);
         Number b = new_number(72);
         subtract_mut(&a, &b);
-        assert(strcmp(format_number(a), "-130") == 0);
+        assert(strcmp(fmtnum(a), "-130") == 0);
     }
 
     {
         Number a = new_number(0);
         Number b = new_number(-73);
         subtract_mut(&a, &b);
-        assert(strcmp(format_number(a), "73") == 0);
+        assert(strcmp(fmtnum(a), "73") == 0);
     }
 
     {
         Number a = new_number(42);
         Number b = new_number(132);
         subtract_mut(&a, &b);
-        assert(strcmp(format_number(a), "-90") == 0);
+        assert(strcmp(fmtnum(a), "-90") == 0);
     }
 
     {
         Number a = new_number(1538);
         Number b = new_number(1538);
         subtract_mut(&a, &b);
-        printf("format_number(a): %s\n", format_number(a));
-        assert(strcmp(format_number(a), "0") == 0);
+        assert(strcmp(fmtnum(a), "0") == 0);
 
     }
 }
@@ -336,7 +346,7 @@ void test_multiplication(void) {
         Number out = new_number(0);
         out.neg = a.neg;
         scale_digits_into(out.first_digit, a.first_digit, 5, 0);
-        assert(strcmp(format_number(out), "-50") == 0);
+        assert(strcmp(fmtnum(out), "-50") == 0);
     }
 
     {
@@ -344,28 +354,64 @@ void test_multiplication(void) {
         Number b = new_number(91);
         Number out = new_number(0);
         multiply_into(&out, &a, &b);
-        assert(strcmp(format_number(out), "6552") == 0);
+        assert(strcmp(fmtnum(out), "6552") == 0);
     }
 
     {
         Number a = new_number(-4);
         Number b = new_number(-5);
         Number out = product(&a, &b);
-        assert(strcmp(format_number(out), "20") == 0);
+        assert(strcmp(fmtnum(out), "20") == 0);
     }
 
     {
         Number a = new_number(-4);
         Number b = new_number(5);
         Number out = product(&a, &b);
-        assert(strcmp(format_number(out), "-20") == 0);
+        assert(strcmp(fmtnum(out), "-20") == 0);
     }
 
 }
 
+///// comparison /////
+
+// returns 1 if a > b
+// returns 0 if a == b
+// returns -1 if a < b
+int compare_digits(Digit *a, Digit *b) {
+    if (a->next && !(b->next)) return 1;
+    if (!(a->next) && b->next) return -1;
+    int cmp_dig = 0;
+    if (a->val > b->val)
+        cmp_dig = 1;
+    else if (a->val < b->val)
+        cmp_dig = -1;
+
+    if (!(a->next) && !(b->next))
+        return cmp_dig;
+
+    int cmp_rest = compare_digits(a->next, b->next);
+    if (cmp_rest != 0)
+        return cmp_rest;
+    else
+        return cmp_dig;
+
+}
+
+// returns 1 if a > b
+// returns 0 if a == b
+// returns -1 if a < b
+int compare_numbers(Number a, Number b) {
+    if (!a.neg && b.neg) return 1;
+    if (a.neg && !b.neg) return -1;
+    int cmp = compare_digits(a.first_digit, b.first_digit);
+    if (a.neg && b.neg) cmp = -cmp;
+    return cmp;
+}
+
 ///// printing /////
 
-char *format_number(Number n) {
+char *fmtnum(Number n) {
     int len = 0;
     Digit *node = n.first_digit;
     while (node != NULL) {
@@ -396,7 +442,7 @@ char *format_number(Number n) {
     return s;
 }
 
-void debug_number(Number n) {
+void debugn(Number n) {
     printf(n.neg ? "(neg) " : "(pos) ");
 
     Digit *node = n.first_digit;
@@ -408,8 +454,18 @@ void debug_number(Number n) {
     printf("]\n");
 }
 
-void print_number(Number n) {
-    char *s = format_number(n);
+// print number with newline
+void printnln(Number n) {
+    char *s = fmtnum(n);
     printf("%s\n", s);
     free(s);
 }
+
+// print number without newline
+void printn(Number n) {
+    char *s = fmtnum(n);
+    printf("%s", s);
+    free(s);
+}
+
+

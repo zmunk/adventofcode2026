@@ -3,8 +3,8 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include <assert.h>
-#include "lib/day9.c"
-#include "lib/day10.c"
+#include "lib/number-v1.c"
+#include "lib/read-v1.c"
 
 const char **parse_grid(char *inp, int *w, int *h) {
     char *line = strtok(strdup(inp), "\n");
@@ -316,7 +316,7 @@ void part1(char *inp, bool verbose, Number *acc_temp) {
         printf("DEBUG 3\n");
         // printf("----\n");
     }
-    print_number(acc);
+    printnln(acc);
     free_number(acc);
 
     // get_grid_dimensions(&sdim, &w, &h, true);
@@ -332,8 +332,8 @@ void part1(char *inp, bool verbose, Number *acc_temp) {
 int main() {
     Number n = new_number(529892);
     Number m = copy_number(n);
-    print_number(n);
-    print_number(m);
+    printnln(n);
+    printnln(m);
     free_number(n);
     free_number(m);
     return 0;
@@ -369,7 +369,7 @@ int main() {
     part1(sample2, false, &res);
 
     // Number res = part1(sample2, false);
-    // print_number(res);
+    // printnln(res);
     free_number(res);
     // assert(part1(sample2, false) == 48384);
     // printf("%d\n", part1(sample2));

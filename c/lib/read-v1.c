@@ -1,4 +1,3 @@
-
 char *read_file(char filename[]) {
     char *contents = (char*)malloc(1);
     FILE* file = fopen(filename, "r");

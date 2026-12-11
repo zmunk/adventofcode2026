@@ -3,7 +3,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdbool.h>
-#include "lib/day9.c"
+#include "lib/number-v1.c"
 
 char **parse_grid(char *inp, int *w, int *h) {
     char *line = strtok(strdup(inp), "\n");
@@ -301,7 +301,7 @@ void update_print_time(Number *acc, int position_factor, int scalar) {
 // Number 
 Number get_print_time(char **grid, int w, int h) {
     Number acc = new_number(0);
-    print_number(acc);
+    printnln(acc);
     // add_mut(&acc, new_number());
     // long int acc = 0;
     for (int i = 0; i < h; i++) {
@@ -324,7 +324,7 @@ Number get_print_time(char **grid, int w, int h) {
             update_print_time(&acc, position_factor, scalar);
         }
     }
-    // print_number(acc);
+    // printnln(acc);
     // free_number(acc);
     return acc;
 }
@@ -354,8 +354,8 @@ int main() {
     int w, h;
     char **grid = parse_grid(sample, &w, &h);
     Number p = get_print_time(grid, 3, 3);
-    print_number(p);
-    assert(strcmp(format_number(p), "50104") == 0);
+    printnln(p);
+    assert(strcmp(fmtnum(p), "50104") == 0);
     free_number(p);
 
     for (int i = 0; i < h; i++)
@@ -420,8 +420,8 @@ int main() {
     }
 
     p = get_print_time(grid, w, h);
-    print_number(p);
-    // assert(strcmp(format_number(p), "50104") == 0);
+    printnln(p);
+    // assert(strcmp(fmtnum(p), "50104") == 0);
     free_number(p);
     // printf("Print time: %d\n", get_print_time(grid, w, h));
     printf("num_steps: %d\n", num_steps);
