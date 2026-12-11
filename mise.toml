@@ -1,0 +1,18 @@
+[tools]
+"github:watchexec/watchexec" = "latest"
+
+[tasks.c]
+run = '''
+#!/bin/bash
+# e.g. 'mise run c day1.c'
+mkdir -p c/out
+gcc c/$1 -o c/out/${1%.c} && (cd c && out/${1%.c})
+'''
+
+[tasks.'c:watch']
+run = '''
+#!/bin/bash
+# e.g. 'mise run c:watch day1.c'
+watchexec -w c/$1 -- mise run c $1
+'''
+
