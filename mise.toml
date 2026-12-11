@@ -1,5 +1,5 @@
 [tools]
-"github:watchexec/watchexec" = "latest"
+"github:watchexec/watchexec" = "2.8.0"
 
 [tasks.c]
 run = '''

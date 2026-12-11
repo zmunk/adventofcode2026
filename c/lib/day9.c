@@ -49,6 +49,23 @@ Number new_number(int n) {
     return (Number){ .first_digit = first_digit, .neg = neg };
 }
 
+Number parse_number(char *s) {
+    int len = strlen(s);
+    Digit *first_digit = new_digit(s[len - 1] - '0');
+    Digit *dig = first_digit;
+    bool neg = false;
+    for (int i = len - 2; i >= 0; i--) {
+        if (s[i] == '-') {
+            neg = true;
+            break;
+        } else {
+            dig->next = new_digit(s[i] - '0');
+            dig = dig->next;
+        }
+    }
+    return (Number){ .first_digit = first_digit, .neg = neg };
+}
+
 ///// utility functions /////
 
 // if no next node, create node, then return it
@@ -132,6 +149,13 @@ void test_addition(void) {
         assert(strcmp(format_number(a), "-14") == 0);
     }
 
+    {
+        Number a = parse_number("-7007540803");
+        Number b = new_number(2962);
+        add_mut(&a, &b);
+        assert(strcmp(format_number(a), "-7007537841") == 0);
+    }
+
 }
 
 // subtract num from target in place
@@ -151,8 +175,12 @@ bool subtract_digits_mut_impl(Digit *target, Digit *num, bool carry) {
     target->val = sum;
 
     if (num != NULL) num = num->next;
-    if (num != NULL) return subtract_digits_mut_impl(get_next_digit(target), num, carry);
-    return carry;
+
+    if (num == NULL && target->next == NULL) {
+        assert(carry == 0 || carry == 1);
+        return carry;
+    }
+    return subtract_digits_mut_impl(get_next_digit(target), num, carry);
 }
 
 void complement_mut(Digit *num, bool carry);
@@ -212,6 +240,7 @@ void test_subtraction(void) {
         subtract_mut(&a, &b);
         assert(strcmp(format_number(a), "14") == 0);
     }
+    printf("test 1 passed\n");
 
     {
         Number a = new_number(58);
@@ -219,6 +248,7 @@ void test_subtraction(void) {
         subtract_mut(&a, &b);
         assert(strcmp(format_number(a), "-14") == 0);
     }
+    printf("test 2 passed\n");
 
     {
         Number a = new_number(-58);
@@ -226,6 +256,7 @@ void test_subtraction(void) {
         subtract_mut(&a, &b);
         assert(strcmp(format_number(a), "-130") == 0);
     }
+    printf("test 3 passed\n");
 
     {
         Number a = new_number(0);
@@ -233,6 +264,7 @@ void test_subtraction(void) {
         subtract_mut(&a, &b);
         assert(strcmp(format_number(a), "73") == 0);
     }
+    printf("test 4 passed\n");
 
     {
         Number a = new_number(42);
@@ -240,6 +272,9 @@ void test_subtraction(void) {
         subtract_mut(&a, &b);
         assert(strcmp(format_number(a), "-90") == 0);
     }
+
+    printf("test 5 passed\n");
+
     {
         Number a = new_number(1538);
         Number b = new_number(1538);
@@ -248,6 +283,7 @@ void test_subtraction(void) {
         assert(strcmp(format_number(a), "0") == 0);
 
     }
+    printf("test 6 passed\n");
 }
 
 // multiple num by scalar and add to dest
