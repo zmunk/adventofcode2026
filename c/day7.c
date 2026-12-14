@@ -107,6 +107,10 @@ HashMap new_hashmap() {
 }
 
 void free_location_description(LocationDescription *val) {
+    bool verbose = false;
+
+    if (verbose) printf("DEBUG 2000\n");
+
     // printf("enter free_location_description\n");
     assert(val);
     switch (val->type) {
@@ -122,17 +126,32 @@ void free_location_description(LocationDescription *val) {
             break;
     }
 
+    if (verbose) printf("DEBUG 2100\n");
+
     // printf("DEBUG 100\n");
 
     free(val->val);
 
+    if (verbose) printf("DEBUG 2110\n");
+
     // free upstream linked list
-    UNode *node = val->upstream_root;
-    while (node) {
-        UNode *next = node->next;
-        free(node);
-        node = next;
-    }
+    // UNode *unode = val->upstream_root;
+    // while (unode) {
+    //     if (verbose) printf("DEBUG 2120\n");
+    //     assert(unode != NULL);
+    //     assert(unode);
+    //     // UNode *tmp = unode->next;
+    //     if (verbose) printf("DEBUG 2124\n");
+    //     assert(unode->next); // crashes here
+    //     if (verbose) printf("DEBUG 2125\n");
+    //     UNode *next = unode->next; // crashes here
+    //     if (verbose) printf("DEBUG 2130\n");
+    //     free(unode);
+    //     if (verbose) printf("DEBUG 2140\n");
+    //     unode = next;
+    // }
+
+    if (verbose) printf("DEBUG 2200\n");
 
     free(val);
     // printf("exit free_location_description\n");
@@ -250,29 +269,103 @@ void free_hashmap_v2(HashMapV2 map) {
 //     node->next = new_node;
 // }
 
+// NOTE: crashes here
 // create entry if doesn't exist
 HNodeV2 *hashmap_get_v2(HashMapV2 map, char *key) {
+    assert(key);
+
+    bool verbose = false;
+    // if (strcmp(key, "QBWTJ") == 0) {
+    //     printf("\n");
+    //     printf("DEBUG key: %s\n", key);
+    //     verbose = true;
+    // }
+
+    // printf("key: %s\n", key);
+
+    if (verbose) printf("DEBUG 100\n");
+
     int entry_index = hash(key) % HASHMAP_SIZE;
+
+    if (verbose) printf("DEBUG entry_index: %d\n", entry_index);
+    // if (entry_index == 10) {
+    //     printf("DEBUG key: %s, entry_index: %d\n", key, entry_index);
+    // }
+
+    if (verbose) printf("DEBUG 110\n");
+
     HNodeV2 *node = map[entry_index];
+
+    if (verbose) printf("DEBUG 120\n");
+
     if (node != NULL) {
-        while (node->next && strcmp(node->key, key) != 0)
+        if (verbose) printf("DEBUG: node is not NULL\n");
+
+        if (verbose) {
+            assert(node->next == NULL);
+
+        }
+        // assert(
+        // if (verbose) printf("DEBUG: node is not NULL\n");
+
+        if (verbose) printf("DEBUG 130\n");
+
+        assert(node);
+        assert(node->key);
+        if (verbose) printf("key: %s\n", key);
+        // if (verbose) printf("node->key: %s\n", node->key);
+
+        if (verbose) printf("DEBUG 135\n");
+
+        while (node->next && strcmp(node->key, key) != 0) {
+            assert(node->key);
+            if (verbose) printf("DEBUG 136\n");
+            if (verbose) printf("node->key: %s\n", node->key);
+            assert(node->next);
+            if (verbose) printf("DEBUG 137\n");
             node = node->next;
+            if (verbose) printf("DEBUG 138\n");
+
+            assert(node->key);
+            if (verbose) printf("DEBUG 138.5\n");
+            if (verbose) printf("node->key: %s\n", node->key);
+            if (verbose) printf("DEBUG strcmp(node->key, key): %d\n", strcmp(node->key, key));
+
+            if (verbose) printf("DEBUG 139\n");
+        }
+
+        if (verbose) printf("DEBUG 140\n");
 
         if (strcmp(node->key, key) == 0)
             return node;
+
+        if (verbose) printf("DEBUG 150\n");
     }
+
+    if (verbose) printf("DEBUG 200\n");
+
     HNodeV2 *new_node = malloc(sizeof(HNodeV2));
+    assert(new_node);
     new_node->key = malloc(10);
-    strcpy(new_node->key, key);
+    strncpy(new_node->key, key, sizeof(new_node->key));
+    assert(new_node->key);
+    // strcpy(new_node->key, key);
     new_node->resolved = false;
     new_node->desc_count = 0;
     new_node->val = malloc(0);
+    new_node->next = NULL;
+
+
+    if (verbose) printf("DEBUG 300\n");
 
     if (node == NULL) {
         map[entry_index] = new_node;
     } else {
         node->next = new_node;
     }
+
+
+    if (verbose) printf("DEBUG 400\n");
 
     return new_node;
 }
@@ -349,6 +442,7 @@ void add_upstream(HashMap map, char *ref, char *dep) {
 
     UNode *new_node = malloc(sizeof(UNode));
     new_node->val = dep;
+    new_node->next = NULL;
 
     // add dep to upstream list of ref
     if (ref_info->upstream_root == NULL) {
@@ -370,11 +464,17 @@ LocationDescription *create_coords_location_desc(int x, int y) {
 
     info->type = COORDS;
     info->val = (void *)coords;
+    info->upstream_root = NULL;
+    info->upstream = NULL;
 
     return info;
 }
 
 LocationDescription *create_interm_location_desc(char *a, char *b) {
+    bool verbose = false;
+
+    // if (verbose) printf("DEBUG 400\n");
+
     LocationDescription *info = malloc(sizeof(LocationDescription));
 
     Intermediate *interm = malloc(sizeof(Intermediate));
@@ -383,10 +483,17 @@ LocationDescription *create_interm_location_desc(char *a, char *b) {
     interm->b = malloc(10);
     strcpy(interm->b, b);
 
+    // if (verbose) printf("DEBUG 410\n");
+
     info->type = INTERM;
     info->val = (void *)interm;
+    info->upstream_root = NULL;
+    info->upstream = NULL;
     strcpy(info->downstream[0], interm->a);
     strcpy(info->downstream[1], interm->b);
+
+    // if (verbose) printf("DEBUG 420\n");
+    assert(info);
 
     return info;
 }
@@ -402,6 +509,8 @@ LocationDescription *create_relative_location_desc(char *ref, int dx, int dy) {
 
     info->type = RELATIVE;
     info->val = (void *)rel;
+    info->upstream_root = NULL;
+    info->upstream = NULL;
     strcpy(info->downstream[0], rel->ref);
     strcpy(info->downstream[1], "\0");
 
@@ -419,21 +528,33 @@ LocationDescription *create_extrap_location_desc(char *origin, char *mid) {
 
     info->type = EXTRAP;
     info->val = (void *)extrap;
+    info->upstream_root = NULL;
+    info->upstream = NULL;
 
     return info;
 }
 
 void add_row(HashMapV2 locations, char *key, LocationDescription *info) {
-    HNodeV2 *hnode = hashmap_get_v2(locations, key);
+    bool verbose = false;
+    // if (verbose) printf("DEBUG 500\n");
+    HNodeV2 *hnode = hashmap_get_v2(locations, key); // crashes here
+    assert(hnode);
+    // if (verbose) printf("DEBUG 505\n");
     if (info->type == COORDS)
         hnode->resolved = true;
+    // if (verbose) printf("DEBUG 507\n");
     LocationDescription** re = realloc(hnode->val, (hnode->desc_count + 1) * sizeof(*hnode->val));
-    // LocationDescription** re = realloc(hnode->val, (hnode->desc_count + 1) * sizeof(LocationDescription*));
     assert(re != NULL);
+
+    // if (verbose) printf("DEBUG 510\n");
+    // LocationDescription** re = realloc(hnode->val, (hnode->desc_count + 1) * sizeof(LocationDescription*));
+
     hnode->val = re;
     hnode->desc_count++;
     // hnode->val = realloc(hnode->val, hnode->desc_count * sizeof(LocationDescription*));
     hnode->val[hnode->desc_count-1] = info;
+
+    // if (verbose) printf("DEBUG 520\n");
 
     // printf("add_row\n");
     // HNodeV2 *tnode = 
@@ -453,8 +574,12 @@ HashMapV2 get_locations_v2(char *inp, bool verbose) {
         i += parse(&(inp[i]), &loc, " ");
         i += parse_literal(&(inp[i]), " is ");
 
+        if (verbose) printf("loc: %s\n", loc);
+
         // 'at <x>,<y>\n'
         if (inp[i] == 'a') {
+            // if (verbose) printf("DEBUG ('a')\n");
+
             i += parse_literal(&(inp[i]), "at ");
             int x, y;
             i += parse_int(&(inp[i]), &x, ",");
@@ -469,29 +594,45 @@ HashMapV2 get_locations_v2(char *inp, bool verbose) {
 
         // 'between <a> and <b>
         else if (inp[i] == 'b') {
+
+            // if (verbose) printf("DEBUG ('b')\n");
+
             char *a = malloc(0);
             char *b = malloc(0);
+
+            // if (verbose) printf("DEBUG 100\n");
 
             i += parse_literal(&(inp[i]), "between ");
             i += parse(&(inp[i]), &a, " ");
             i += parse_literal(&(inp[i]), " and ");
             i += parse(&(inp[i]), &b, "\n");
 
+            // if (verbose) printf("DEBUG 200\n");
+
             // a -> loc -> b
             LocationDescription *interm_info = create_interm_location_desc(a, b);
-            add_row(locations, loc, interm_info);
+            // if (verbose) printf("DEBUG 205\n");
+            add_row(locations, loc, interm_info); // crashes
+
+            // if (verbose) printf("DEBUG 210\n");
 
             LocationDescription *extrap_info_1 = create_extrap_location_desc(b, loc); // TODO
             add_row(locations, a, extrap_info_1);
 
+            // if (verbose) printf("DEBUG 220\n");
+
             LocationDescription *extrap_info_2 = create_extrap_location_desc(a, loc); // TODO
             add_row(locations, b, extrap_info_2);
+
+            // if (verbose) printf("DEBUG 300\n");
 
             if (verbose) printf("Location %s: Between(%s, %s)\n", loc, a, b);
         }
 
         // '+/-<x>,+/-<y> from <a>'
         else {
+            // if (verbose) printf("DEBUG ('%c')\n", inp[i]);
+
             assert(inp[i] == '+' || inp[i] == '-');
 
             int dx, dy;
@@ -533,7 +674,7 @@ HashMap get_locations(char *inp, bool verbose) {
 
         i += parse(&(inp[i]), &loc, " ");
         i += parse_literal(&(inp[i]), " is ");
-        if (verbose) printf("loc: %s\n", loc);
+        // if (verbose) printf("loc: %s\n", loc);
 
         // 'at <x>,<y>\n'
         if (inp[i] == 'a') {
@@ -792,6 +933,8 @@ char *part1(char *inp, bool verbose) {
 
 
 void resort_coords(HNodeV2 *node) {
+    bool verbose = false;
+    if (verbose) printf("DEBUG 1000\n");
     // printf("enter resort_coords\n");
 
     // ensure the first value of node->val is COORDS
@@ -806,6 +949,7 @@ void resort_coords(HNodeV2 *node) {
         return;
     }
 
+    if (verbose) printf("DEBUG 1100\n");
     // printf("DEBUG 10\n");
     //
     // printf("node->val[0]->type: %d\n", node->val[0]->type);
@@ -816,6 +960,8 @@ void resort_coords(HNodeV2 *node) {
     //     // free_location_description(node->val[j]);
     //     // node->desc_count--;
     }
+
+    if (verbose) printf("DEBUG 1200\n");
 
     if (node->val[0]->type == COORDS && node->desc_count > 1) {
         // printf("node->desc_count: %d\n", node->desc_count);
@@ -834,6 +980,8 @@ void resort_coords(HNodeV2 *node) {
         return;
     }
 
+    if (verbose) printf("DEBUG 1300\n");
+
     // printf("DEBUG 20\n");
 
     LocationDescription *coords_info;
@@ -848,23 +996,36 @@ void resort_coords(HNodeV2 *node) {
         }
     }
 
+    if (verbose) printf("DEBUG 1400, node->desc_count: %d\n", node->desc_count);
     // printf("DEBUG 30\n");
 
+    // root cause assumption: node->desc_count not synced up with node->val[]
     assert(coords_info);
     for (int j = 0; j < node->desc_count; j++) {
-        if (j == coord_ind) continue;
-        free_location_description(node->val[j]);
+        if (verbose) printf("DEBUG 1410, j: %d\n", j);
+        if (j == coord_ind) {
+            if (verbose) printf("DEBUG 1415\n");
+            continue;
+        }
+        assert(node->val[j]);
+
+        // Note: the 'free upstream linked list' block in this function crashes
+        free_location_description(node->val[j]); // crashes here
         // node->desc_count--;
     }
     node->desc_count = 1;
+    if (verbose) printf("DEBUG 1420\n");
     node->val[0] = coords_info;
     node->val = realloc(node->val, sizeof(LocationDescription*));
     assert(node->val);
     assert(node->val[0]->type == COORDS);
     // printf("exit resort_coords\n");
+    if (verbose) printf("DEBUG 1500\n");
 }
 
-void resolve_v2(HashMapV2 locations) {
+int resolve_v2(HashMapV2 locations) {
+    bool verbose = false;
+    if (verbose) printf("DEBUG 100\n");
 
     {
         HNodeV2 *info = hashmap_get_v2(locations, "X");
@@ -873,21 +1034,30 @@ void resolve_v2(HashMapV2 locations) {
         }
     }
 
+    if (verbose) printf("DEBUG 200\n");
+
     HNodeV2 *node;
     int num_unresolved = 0;
+    int num_resolved = 0;
     for (int i = 0; i < HASHMAP_SIZE; i++) {
         node = locations[i];
         while (node != NULL) {
-
+            if (verbose) printf("DEBUG 300\n");
             for (int j = 0; j < node->desc_count; j++) {
                 assert(node->val[j]);
             }
+            if (verbose) printf("DEBUG 310\n");
 
             if (node->resolved) {
-                resort_coords(node);
+                if (verbose) printf("DEBUG 311\n");
+                resort_coords(node); // crashes here
+                if (verbose) printf("DEBUG 312\n");
                 node = node->next;
+                if (verbose) printf("DEBUG continuing\n");
                 continue;
             }
+
+            if (verbose) printf("DEBUG 320\n");
 
             bool resolvable = false;
             for (int j = 0; j < node->desc_count; j++) {
@@ -973,18 +1143,23 @@ void resolve_v2(HashMapV2 locations) {
                 }
             }
             if (node->resolved) {
+                num_resolved++;
                 // break;
             } else {
                 num_unresolved++;
             }
             node = node->next;
         }
+        if (verbose) printf("DEBUG 400\n");
     }
+    return num_resolved;
     // printf("num_unresolved: %d\n", num_unresolved);
 }
 
-void debug_node_impl(HashMapV2 locations, char *key, int depth, char ignore[10]) {
-    if (depth > 2) return;
+void debug_node_impl(HashMapV2 locations, char *key, int depth, int max_depth) {
+// void debug_node_impl(HashMapV2 locations, char *key, int depth, char ignore[10], int max_depth) {
+    // if (depth > 2) return;
+    if (depth > max_depth) return;
     for (int i = 0; i < depth; i++) printf("  ");
     printf("%s:\n", key);
     HNodeV2 *info = hashmap_get_v2(locations, key);
@@ -1005,43 +1180,54 @@ void debug_node_impl(HashMapV2 locations, char *key, int depth, char ignore[10])
         for (int i = 0; i < depth + 1; i++) printf("  ");
         debug_location_info(info->val[j]);
         printf("\n");
-        {
-            LocationDescription *desc = (LocationDescription *)info->val[j];
-            switch (desc->type) {
-                case INTERM:
-                    {
-                        Intermediate *interm = (Intermediate *)desc->val;
-
-                        if (strcmp(interm->a, ignore) != 0)
-                            debug_node_impl(locations, interm->a, depth + 1, key);
-                        if (strcmp(interm->b, ignore) != 0)
-                            debug_node_impl(locations, interm->b, depth + 1, key);
-                    }
-                    break;
-                case EXTRAP:
-                    {
-                        Extrapolation *extrap = (Extrapolation *)desc->val;
-                        if (strcmp(extrap->origin, ignore) != 0)
-                            debug_node_impl(locations, extrap->origin, depth + 1, key);
-                        if (strcmp(extrap->mid, ignore) != 0)
-                            debug_node_impl(locations, extrap->mid, depth + 1, key);
-                    }
-                    break;
-                case RELATIVE:
-                    {
-                        Relative *rel = (Relative *)desc->val;
-                        if (strcmp(rel->ref, ignore) != 0)
-                            debug_node_impl(locations, rel->ref, depth + 1, key);
-                    }
-                    break;
-                default: break;
-            }
-        }
+        // {
+        //     LocationDescription *desc = (LocationDescription *)info->val[j];
+        //     switch (desc->type) {
+        //         case INTERM:
+        //             {
+        //                 Intermediate *interm = (Intermediate *)desc->val;
+        //
+        //                 debug_node_impl(locations, interm->a, depth + 1, max_depth);
+        //                 debug_node_impl(locations, interm->b, depth + 1, max_depth);
+        //
+        //                 // if (strcmp(interm->a, ignore) != 0)
+        //                 //     debug_node_impl(locations, interm->a, depth + 1, key, max_depth);
+        //                 // if (strcmp(interm->b, ignore) != 0)
+        //                     // debug_node_impl(locations, interm->b, depth + 1, key, max_depth);
+        //             }
+        //             break;
+        //         case EXTRAP:
+        //             {
+        //                 Extrapolation *extrap = (Extrapolation *)desc->val;
+        //
+        //                 debug_node_impl(locations, extrap->origin, depth + 1, max_depth);
+        //                 debug_node_impl(locations, extrap->mid, depth + 1, max_depth);
+        //
+        //                 // if (strcmp(extrap->origin, ignore) != 0)
+        //                 //     debug_node_impl(locations, extrap->origin, depth + 1, key, max_depth);
+        //                 // if (strcmp(extrap->mid, ignore) != 0)
+        //                 //     debug_node_impl(locations, extrap->mid, depth + 1, key, max_depth);
+        //             }
+        //             break;
+        //         case RELATIVE:
+        //             {
+        //                 Relative *rel = (Relative *)desc->val;
+        //                 debug_node_impl(locations, rel->ref, depth + 1, max_depth);
+        //                 // if (strcmp(rel->ref, ignore) != 0)
+        //                     // debug_node_impl(locations, rel->ref, depth + 1, key, max_depth);
+        //             }
+        //             break;
+        //         default: break;
+        //     }
+        // }
     }
 
 }
+
 void debug_node(HashMapV2 locations, char *key) {
-    debug_node_impl(locations, key, 0, "");
+    // char ignore[10] = "";
+    debug_node_impl(locations, key, 0, 2);
+    // debug_node_impl(locations, key, 0, ignore, 2);
 }
 
 int main() {
@@ -1054,6 +1240,55 @@ int main() {
         "SHOVEL is between F and C\n"
         "F is at 9960,13817\n"
         "D is between E and B\n";
+
+    char *contents = read_file("../inputs/day7.txt");
+    HashMapV2 locations = get_locations_v2(contents, false);
+
+
+    int res;
+    while ((res = resolve_v2(locations)) > 0);
+
+    free(locations);
+
+    int max_depth = 1;
+    debug_node_impl(locations, "X", 0, max_depth);
+    debug_node_impl(locations, "QTCBFF", 0, max_depth);
+    debug_node_impl(locations, "J", 0, max_depth);
+    debug_node_impl(locations, "DFD", 0, max_depth);
+    // debug_node_impl(locations, "GWSHD", 0, max_depth);
+    // debug_node_impl(locations, "FFFW", 0, max_depth);
+    // debug_node_impl(locations, "QMWGPB", 0, max_depth);
+    // debug_node_impl(locations, "QMWGPB", 0, max_depth);
+
+    // // debug_node_impl(locations, "HSBWWQ", 0, max_depth);
+    // // debug_node_impl(locations, "RHCW", 0, max_depth);
+    // debug_node_impl(locations, "THKPGV", 0, max_depth);
+    // debug_node_impl(locations, "TJF", 0, max_depth);
+    // debug_node_impl(locations, "NRJCQJ", 0, max_depth);
+    // debug_node_impl(locations, "PTMPDF", 0, max_depth);
+    // debug_node_impl(locations, "KFVGW", 0, max_depth);
+    // debug_node_impl(locations, "PSNWNT", 0, max_depth);
+    // debug_node_impl(locations, "BV", 0, max_depth);
+    // debug_node_impl(locations, "QWJJ", 0, max_depth);
+    // debug_node_impl(locations, "PVGP", 0, max_depth);
+    // debug_node_impl(locations, "GWBSCT", 0, max_depth);
+    // debug_node_impl(locations, "MMR", 0, max_depth);
+
+
+    // printf("res: %d\n", res);
+
+    // for (int i = 0; i < 10; i++) {
+    //     resolve_v2(locations);
+    // }
+
+    // free(contents);
+
+    // for (int i = 0; i < 10; i++) {
+    //     resolve_v2(locations);
+    // }
+
+    // int max_depth = 1;
+    // debug_node_impl(locations, "X", 0, "", max_depth);
 
     // HNodeV2 *new_node = malloc(sizeof(HNodeV2));
     // // new_node->key = key;
@@ -1088,24 +1323,27 @@ int main() {
     // assert(strcmp(res, "10185,13797") == 0);
     // free(res);
 
-    char *contents = read_file("../inputs/day7.txt");
-    // res = part1(contents, false);
-    // free(contents);
-    // printf("Part 1: %s\n", res);
-    // free(res);
-
-    // contents = read_file("../inputs/day7.txt");
-
-    // return 0;
+    // char *contents = read_file("../inputs/day7.txt");
+    // // res = part1(contents, false);
+    // // free(contents);
+    // // printf("Part 1: %s\n", res);
+    // // free(res);
     //
-    HashMapV2 locations = get_locations_v2(contents, false);
-
-
-    for (int i = 0; i < 10; i++) {
-        resolve_v2(locations);
-    }
-
-    debug_node(locations, "X");
+    // // contents = read_file("../inputs/day7.txt");
+    //
+    // // return 0;
+    // //
+    // HashMapV2 locations = get_locations_v2(contents, false);
+    //
+    //
+    // for (int i = 0; i < 10; i++) {
+    //     resolve_v2(locations);
+    // }
+    //
+    //
+    // int max_depth = 1;
+    // debug_node_impl(locations, "X", 0, "", max_depth);
+    // debug_node(locations, "X");
 
 //     {
 //         // HNodeV2 *info = hashmap_get_v2(locations, "X");
@@ -1175,6 +1413,6 @@ int main() {
 //     // node = node->next;
 //     printf("---\n");
 
-    free(contents);
+    // free(contents);
 
 }
