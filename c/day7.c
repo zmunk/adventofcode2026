@@ -1180,46 +1180,56 @@ void debug_node_impl(HashMapV2 locations, char *key, int depth, int max_depth) {
         for (int i = 0; i < depth + 1; i++) printf("  ");
         debug_location_info(info->val[j]);
         printf("\n");
-        // {
-        //     LocationDescription *desc = (LocationDescription *)info->val[j];
-        //     switch (desc->type) {
-        //         case INTERM:
-        //             {
-        //                 Intermediate *interm = (Intermediate *)desc->val;
-        //
-        //                 debug_node_impl(locations, interm->a, depth + 1, max_depth);
-        //                 debug_node_impl(locations, interm->b, depth + 1, max_depth);
-        //
-        //                 // if (strcmp(interm->a, ignore) != 0)
-        //                 //     debug_node_impl(locations, interm->a, depth + 1, key, max_depth);
-        //                 // if (strcmp(interm->b, ignore) != 0)
-        //                     // debug_node_impl(locations, interm->b, depth + 1, key, max_depth);
-        //             }
-        //             break;
-        //         case EXTRAP:
-        //             {
-        //                 Extrapolation *extrap = (Extrapolation *)desc->val;
-        //
-        //                 debug_node_impl(locations, extrap->origin, depth + 1, max_depth);
-        //                 debug_node_impl(locations, extrap->mid, depth + 1, max_depth);
-        //
-        //                 // if (strcmp(extrap->origin, ignore) != 0)
-        //                 //     debug_node_impl(locations, extrap->origin, depth + 1, key, max_depth);
-        //                 // if (strcmp(extrap->mid, ignore) != 0)
-        //                 //     debug_node_impl(locations, extrap->mid, depth + 1, key, max_depth);
-        //             }
-        //             break;
-        //         case RELATIVE:
-        //             {
-        //                 Relative *rel = (Relative *)desc->val;
-        //                 debug_node_impl(locations, rel->ref, depth + 1, max_depth);
-        //                 // if (strcmp(rel->ref, ignore) != 0)
-        //                     // debug_node_impl(locations, rel->ref, depth + 1, key, max_depth);
-        //             }
-        //             break;
-        //         default: break;
-        //     }
-        // }
+        {
+            LocationDescription *desc = (LocationDescription *)info->val[j];
+            switch (desc->type) {
+                case INTERM:
+                    {
+                        Intermediate *interm = (Intermediate *)desc->val;
+                        debug_node_v2(locations, interm->a, depth + 2);
+                        debug_node_v2(locations, interm->b, depth + 2);
+                        // HNodeV2 *a = hashmap_get_v2(locations, interm->a);
+                        // HNodeV2 *b = hashmap_get_v2(locations, interm->b);
+                        //
+                        // for (int i = 0; i < depth + 2; i++) printf("  ");
+                        // printf("%s", interm->a);
+                        // if (a->resolved) {
+                        //     printf(" (resolved)\n");
+                        // } else {
+                        //     printf(" (not resolved)\n");
+                        // }
+                        //
+                        // for (int i = 0; i < depth + 2; i++) printf("  ");
+                        // printf("%s", interm->b);
+                        // if (b->resolved) {
+                        //     printf(" (resolved)\n");
+                        // } else {
+                        //     printf(" (not resolved)\n");
+                        // }
+                        //
+                    }
+                    break;
+                case EXTRAP:
+                    {
+                        Extrapolation *extrap = (Extrapolation *)desc->val;
+
+                        debug_node_v2(locations, extrap->origin, depth + 2);
+                        debug_node_v2(locations, extrap->mid, depth + 2);
+                    }
+                    break;
+                case RELATIVE:
+                    {
+                        Relative *rel = (Relative *)desc->val;
+                        debug_node_v2(locations, rel->ref, depth + 2);
+
+                        // debug_node_impl(locations, rel->ref, depth + 1, max_depth);
+                        // if (strcmp(rel->ref, ignore) != 0)
+                            // debug_node_impl(locations, rel->ref, depth + 1, key, max_depth);
+                    }
+                    break;
+                default: break;
+            }
+        }
     }
 
 }
@@ -1403,6 +1413,20 @@ int resolve_equivalent_nodes(HashMapV2 locations, bool verbose) {
     return num_resolved;
 }
 
+void debug_node_v2(HashMapV2 locations, char *key, int prefix_len) {
+    static char reset[] = "\e[0m";
+    static char red[] =   "\e[0;31m";
+    static char green[] = "\e[0;32m";
+    HNodeV2 *node = hashmap_get_v2(locations, key);
+    for (int i = 0; i < prefix_len; i++) printf("  ");
+    printf("%s", key);
+    if (node->resolved) {
+        printf("%s" " (resolved)\n" "%s", green, reset);
+    } else {
+        printf("%s" " (not resolved)\n" "%s", red, reset);
+    }
+}
+
 void debug_node(HashMapV2 locations, char *key) {
     // char ignore[10] = "";
     debug_node_impl(locations, key, 0, 2);
@@ -1470,8 +1494,8 @@ int main() {
     debug_node_impl(locations, "QTCBFF", 0, 1);
     debug_node_impl(locations, "GWSHD", 0, 1);
     debug_node_impl(locations, "J", 0, 1);
-    // debug_node_impl(locations, "DFD", 0, 1);
     debug_node_impl(locations, "FFFW", 0, 1);
+    debug_node_impl(locations, "DFD", 0, 1);
     // debug_node_impl(locations, "QMWGPB", 0, 1);
     // debug_node_impl(locations, "QMWGPB", 0, 1);
 
