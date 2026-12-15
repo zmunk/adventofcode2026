@@ -1224,6 +1224,185 @@ void debug_node_impl(HashMapV2 locations, char *key, int depth, int max_depth) {
 
 }
 
+int resolve_equivalent_nodes(HashMapV2 locations, bool verbose) {
+    int num_resolved = 0;
+    HNodeV2 *node;
+    for (int i = 0; i < HASHMAP_SIZE; i++) {
+        node = locations[i];
+        while (node != NULL) {
+            for (int j = 0; j < node->desc_count; j++) {
+                if (node->val[j]->type == INTERM || node->val[j]->type == EXTRAP) {
+                    for (int k = 0; k < node->desc_count; k++) {
+                        if (j == k) continue;
+                        if (node->val[j]->type != node->val[k]->type) continue;
+
+                        char eq1[10];
+                        char eq2[10];
+
+                        if (node->val[k]->type == INTERM) {
+                            Intermediate *node1 = (Intermediate *)(node->val[j]->val);
+                            Intermediate *node2 = (Intermediate *)(node->val[k]->val);
+
+                            // equivalent nodes
+                            // char eq1[10];
+                            // char eq2[10];
+
+                            if (strcmp(node1->a, node2->a) == 0) {
+                                assert(strcmp(node1->b, node2->b) != 0);
+                                strcpy(eq1, node1->b); 
+                                strcpy(eq2, node2->b); 
+                            } else if (strcmp(node1->a, node2->b) == 0) {
+                                assert(strcmp(node1->b, node2->a) != 0);
+                                strcpy(eq1, node1->b); 
+                                strcpy(eq2, node2->a); 
+                            } else if (strcmp(node1->b, node2->a) == 0) {
+                                assert(strcmp(node1->a, node2->b) != 0);
+                                strcpy(eq1, node1->a); 
+                                strcpy(eq2, node2->b); 
+                            } else if (strcmp(node1->b, node2->b) == 0) {
+                                assert(strcmp(node1->a, node2->a) != 0);
+                                strcpy(eq1, node1->a); 
+                                strcpy(eq2, node2->a); 
+                            } else {
+                                continue;
+                            }
+
+                            // HNodeV2 *node_p = hashmap_get_v2(locations, eq1);
+                            // HNodeV2 *node_q = hashmap_get_v2(locations, eq2);
+                            //
+                            //
+                            // if (node_p->resolved && node_q->resolved) {
+                            //     assert(
+                            //             ((Coordinates *)(*node_p->val)->val)->x == ((Coordinates *)(*node_q->val)->val)->x
+                            //             && ((Coordinates *)(*node_p->val)->val)->y == ((Coordinates *)(*node_q->val)->val)->y
+                            //           );
+                            //     continue;
+                            // }
+                            //
+                            // if (node_p->resolved || node_q->resolved) {
+                            //
+                            //     printf("Nodes %s and %s are equivalent\n", eq1, eq2);
+                            //     printf("  Node %s is ", eq1);
+                            //     if (node_p->resolved) printf("resolved\n");
+                            //     else printf("not resolved\n");
+                            //
+                            //     printf("  Node %s is ", eq2);
+                            //     if (node_q->resolved) printf("resolved\n");
+                            //     else printf("not resolved\n");
+                            //     printf("\n");
+                            //
+                            //     if (node_p->resolved) {
+                            //         assert((*node_p->val)->type == COORDS);
+                            //
+                            //         LocationDescription *new_info = create_coords_location_desc(
+                            //                 ((Coordinates *)(*node_p->val)->val)->x,
+                            //                 ((Coordinates *)(*node_p->val)->val)->y);
+                            //         add_row(locations, node_q->key, new_info);
+                            //         assert(node_q->resolved);
+                            //         resort_coords(node_q);
+                            //     } else {
+                            //         assert((*node_q->val)->type == COORDS);
+                            //
+                            //         LocationDescription *new_info = create_coords_location_desc(
+                            //                 ((Coordinates *)(*node_q->val)->val)->x,
+                            //                 ((Coordinates *)(*node_q->val)->val)->y);
+                            //         add_row(locations, node_p->key, new_info);
+                            //         assert(node_p->resolved);
+                            //         resort_coords(node_p);
+                            //     }
+                            //     num_resolved++;
+                            // }
+
+                        } else if (node->val[k]->type == EXTRAP) {
+                            Extrapolation *node1 = (Extrapolation *)(node->val[j]->val);
+                            Extrapolation *node2 = (Extrapolation *)(node->val[k]->val);
+                            //
+                            // equivalent nodes
+
+                            if (strcmp(node1->origin, node2->origin) == 0) {
+                                assert(strcmp(node1->mid, node2->mid) != 0);
+                                strcpy(eq1, node1->mid); 
+                                strcpy(eq2, node2->mid); 
+                            } else if (strcmp(node1->origin, node2->mid) == 0) {
+                                assert(strcmp(node1->mid, node2->origin) != 0);
+                                strcpy(eq1, node1->mid); 
+                                strcpy(eq2, node2->origin); 
+                            } else if (strcmp(node1->mid, node2->origin) == 0) {
+                                assert(strcmp(node1->origin, node2->mid) != 0);
+                                strcpy(eq1, node1->origin); 
+                                strcpy(eq2, node2->mid); 
+                            } else if (strcmp(node1->mid, node2->mid) == 0) {
+                                assert(strcmp(node1->origin, node2->origin) != 0);
+                                strcpy(eq1, node1->origin); 
+                                strcpy(eq2, node2->origin); 
+                            } else {
+                                continue;
+                            }
+
+                            // HNodeV2 *node_p = hashmap_get_v2(locations, eq1);
+                            // HNodeV2 *node_q = hashmap_get_v2(locations, eq2);
+                        } else {
+                            continue;
+                        }
+
+                        HNodeV2 *node_p = hashmap_get_v2(locations, eq1);
+                        HNodeV2 *node_q = hashmap_get_v2(locations, eq2);
+
+
+                        if (node_p->resolved && node_q->resolved) {
+                            assert(
+                                    ((Coordinates *)(*node_p->val)->val)->x == ((Coordinates *)(*node_q->val)->val)->x
+                                    && ((Coordinates *)(*node_p->val)->val)->y == ((Coordinates *)(*node_q->val)->val)->y
+                                  );
+                            continue;
+                        }
+
+                        if (node_p->resolved || node_q->resolved) {
+
+                            if (verbose) {
+                                printf("Nodes %s and %s are equivalent\n", eq1, eq2);
+                                printf("  Node %s is ", eq1);
+                                if (node_p->resolved) printf("resolved\n");
+                                else printf("not resolved\n");
+
+                                printf("  Node %s is ", eq2);
+                                if (node_q->resolved) printf("resolved\n");
+                                else printf("not resolved\n");
+                                printf("\n");
+                            }
+
+                            if (node_p->resolved) {
+                                assert((*node_p->val)->type == COORDS);
+
+                                LocationDescription *new_info = create_coords_location_desc(
+                                        ((Coordinates *)(*node_p->val)->val)->x,
+                                        ((Coordinates *)(*node_p->val)->val)->y);
+                                add_row(locations, node_q->key, new_info);
+                                assert(node_q->resolved);
+                                resort_coords(node_q);
+                            } else {
+                                assert((*node_q->val)->type == COORDS);
+
+                                LocationDescription *new_info = create_coords_location_desc(
+                                        ((Coordinates *)(*node_q->val)->val)->x,
+                                        ((Coordinates *)(*node_q->val)->val)->y);
+                                add_row(locations, node_p->key, new_info);
+                                assert(node_p->resolved);
+                                resort_coords(node_p);
+                            }
+                            num_resolved++;
+                        }
+
+                    }
+                }
+            }
+
+            node = node->next;
+        }
+    }
+    return num_resolved;
+}
+
 void debug_node(HashMapV2 locations, char *key) {
     // char ignore[10] = "";
     debug_node_impl(locations, key, 0, 2);
@@ -1246,33 +1425,69 @@ int main() {
 
 
     int res;
-    while ((res = resolve_v2(locations)) > 0);
+    // while ((res = resolve_v2(locations)) > 0);
+
+    // TODO: go through every point, for any point check:
+    //   - if has more than one Intermediate description
+    //     - if any two of those descriptions share exactly one other node in common
+    //   - if has more than one Extrapolation description
+    //     - if any two of those descriptions share exactly one other node in common
+    //
+    //  next, if any of the nodes pairs obtained from the above analysis contain 
+
+    while (true) {
+        int res1 = resolve_v2(locations);
+        printf("res1: %d\n", res1);
+        int res2 = resolve_equivalent_nodes(locations, false);
+        printf("res2: %d\n", res2);
+
+        if (res1 + res2 == 0) break;
+    }
+    // int num_resolved = resolve_equivalent_nodes(locations);
+    // printf("num_resolved: %d\n", num_resolved);
+    //
+    // while ((res = resolve_v2(locations)) > 0) {
+    //     printf("res: %d\n", res);
+    // }
+    //
+    // num_resolved = resolve_equivalent_nodes(locations);
+    // printf("num_resolved: %d\n", num_resolved);
+    //
+    // while ((res = resolve_v2(locations)) > 0) {
+    //     printf("res: %d\n", res);
+    // }
+    //
+    // num_resolved = resolve_equivalent_nodes(locations);
+    // printf("num_resolved: %d\n", num_resolved);
+
+    HNodeV2 *node = hashmap_get_v2(locations, "X");
+    printf("node->resolved: %d\n", node->resolved);
 
     free(locations);
 
-    int max_depth = 1;
-    debug_node_impl(locations, "X", 0, max_depth);
-    debug_node_impl(locations, "QTCBFF", 0, max_depth);
-    debug_node_impl(locations, "J", 0, max_depth);
-    debug_node_impl(locations, "DFD", 0, max_depth);
-    // debug_node_impl(locations, "GWSHD", 0, max_depth);
-    // debug_node_impl(locations, "FFFW", 0, max_depth);
-    // debug_node_impl(locations, "QMWGPB", 0, max_depth);
-    // debug_node_impl(locations, "QMWGPB", 0, max_depth);
+    // int max_depth = 1;
+    debug_node_impl(locations, "X", 0, 1);
+    debug_node_impl(locations, "QTCBFF", 0, 1);
+    debug_node_impl(locations, "GWSHD", 0, 1);
+    debug_node_impl(locations, "J", 0, 1);
+    // debug_node_impl(locations, "DFD", 0, 1);
+    debug_node_impl(locations, "FFFW", 0, 1);
+    // debug_node_impl(locations, "QMWGPB", 0, 1);
+    // debug_node_impl(locations, "QMWGPB", 0, 1);
 
-    // // debug_node_impl(locations, "HSBWWQ", 0, max_depth);
-    // // debug_node_impl(locations, "RHCW", 0, max_depth);
-    // debug_node_impl(locations, "THKPGV", 0, max_depth);
-    // debug_node_impl(locations, "TJF", 0, max_depth);
-    // debug_node_impl(locations, "NRJCQJ", 0, max_depth);
-    // debug_node_impl(locations, "PTMPDF", 0, max_depth);
-    // debug_node_impl(locations, "KFVGW", 0, max_depth);
-    // debug_node_impl(locations, "PSNWNT", 0, max_depth);
-    // debug_node_impl(locations, "BV", 0, max_depth);
-    // debug_node_impl(locations, "QWJJ", 0, max_depth);
-    // debug_node_impl(locations, "PVGP", 0, max_depth);
-    // debug_node_impl(locations, "GWBSCT", 0, max_depth);
-    // debug_node_impl(locations, "MMR", 0, max_depth);
+    // // debug_node_impl(locations, "HSBWWQ", 0, 1);
+    // // debug_node_impl(locations, "RHCW", 0, 1);
+    // debug_node_impl(locations, "THKPGV", 0, 1);
+    debug_node_impl(locations, "TJF", 0, 1);
+    // debug_node_impl(locations, "NRJCQJ", 0, 1);
+    // debug_node_impl(locations, "PTMPDF", 0, 1);
+    debug_node_impl(locations, "KFVGW", 0, 1);
+    // debug_node_impl(locations, "PSNWNT", 0, 1);
+    debug_node_impl(locations, "BV", 0, 1);
+    // debug_node_impl(locations, "QWJJ", 0, 1);
+    // debug_node_impl(locations, "PVGP", 0, 1);
+    // debug_node_impl(locations, "GWBSCT", 0, 1);
+    // debug_node_impl(locations, "MMR", 0, 1);
 
 
     // printf("res: %d\n", res);
