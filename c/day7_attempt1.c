@@ -276,8 +276,9 @@ HNodeV2 *hashmap_get_v2(HashMapV2 map, char *key) {
 
     HNodeV2 *new_node = malloc(sizeof(HNodeV2));
     assert(new_node);
-    new_node->key = malloc(10);
-    strncpy(new_node->key, key, sizeof(new_node->key));
+    new_node->key = strdup(key);
+    // new_node->key = malloc(10);
+    // strncpy(new_node->key, key, sizeof(new_node->key));
     assert(new_node->key);
     // strcpy(new_node->key, key);
     new_node->resolved = false;
@@ -1608,4 +1609,5 @@ int _main() {
 
     // free(contents);
 
+    return 0;
 }

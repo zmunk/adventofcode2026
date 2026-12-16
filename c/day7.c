@@ -9,8 +9,13 @@
 int num_digits(int n) {
     bool debugging = false;
     if (debugging) printf("width(%d): ", n);
-
     int res = 1;
+
+    if (n < 0) {
+        n *= -1;
+        res++;
+    }
+
     while (n > 10) {
         n /= 10;
         res++;
@@ -42,55 +47,288 @@ void print_matrix(int **mat, int *col, int w, int h) {
         }
     }
 
+    static char grey[] = "\e[90m";
+    static char reset[] = "\e[0m";
+
     for (int i = 0; i < h; i++) {
         printf("[ ");
         for (int j = 0; j < w; j++) {
-            printf("%*d ", cell_widths[j], mat[i][j]);
+            if (mat[i][j] == 0) {
+                printf("%s" "%*d " "%s", grey, cell_widths[j], mat[i][j], reset);
+            } else {
+                printf("%*d ", cell_widths[j], mat[i][j]);
+            }
         }
         printf("] = [ ");
-        printf("%*d ", col_cell_width, col[i]);
+        if (col[i] == 0) {
+            printf("%s" "%*d " "%s", grey, col_cell_width, col[i], reset);
+        } else {
+            printf("%*d ", col_cell_width, col[i]);
+        }
         printf("]\n");
     }
 
     free(cell_widths);
 }
 
+void print_column_labels(char **col_names, int num_cols) {
+    for (int i = 0; i < num_cols; i++)
+        printf("%d: %s\n", i, col_names[i]);
+    printf("\n");
+}
+
 int get_column_index(const HashMap col_indices, const char *key, int *max_col_index, char ***col_names) {
-    printf("DEBUG 2000\n");
     int *col_index;
     if (!(col_index = (int*)hashmap_get(col_indices, key))) {
-        printf("DEBUG 2100\n");
         col_index = malloc(sizeof(int));
         *col_index = (*max_col_index)++;
         hashmap_set(col_indices, key, col_index, free);
         *col_names = realloc(*col_names, *max_col_index * sizeof(char*));
         (*col_names)[*max_col_index - 1] = strdup(key);
     }
-    printf("DEBUG 2100\n");
     return *col_index;
 }
 
 int *add_matrix_row(int ***mat, int **col, const int w, int *h) {
-    printf("DEBUG 4000\n");
-    int *new_row = calloc(0, w * sizeof(int));
-    printf("DEBUG 4100\n");
-    printf("*h: %d\n", *h);
-    assert(mat);
-    assert(*mat);
-    printf("DEBUG 4110\n");
+    printf("DEBUG adding row\n");
+    printf("DEBUG (before) h: %d\n", *h);
+    int *new_row = calloc(w, sizeof(int));
+
+    // printf("new row: [ ");
+    // for (int i = 0; i < w; i++) {
+    //     printf("%d ", new_row[i]);
+    // }
+    // printf("]\n");
+
     assert(*mat = realloc(*mat, (*h + 1) * sizeof(int*)));
-    printf("DEBUG 4200\n");
     assert(*col = realloc(*col, (*h + 1) * sizeof(int)));
-    printf("DEBUG 4300\n");
     (*mat)[*h] = new_row;
     (*col)[*h] = 0;
     (*h)++;
+    printf("DEBUG (before) h: %d\n", *h);
     return new_row;
 }
 
+
+int expand_matrix(int **mat, const int w, const int h) {
+    printf("DEBUG expanding matrix width: %d -> %d\n", w, 2 * w);
+    int new_w = 2 * w;
+    for (int i = 0; i < h; i++) {
+        mat[i] = realloc(mat[i], new_w * sizeof(int));
+        // for each row, realloc size to xmat_wmax, set new positions to 0
+        for (int j = w; j < new_w; j++)
+            mat[i][j] = 0;
+    }
+    return new_w;
+}
+
+typedef struct LocationDescriptionV2 {
+    char *key;
+    enum LocationType type;
+    void* val;          // possible values: Coordinates, Intermediate, Relative
+} LocationDescriptionV2;
+
+char *get_location_desc_type_v2(LocationDescriptionV2 *desc) {
+    static char res[10];
+    switch (desc->type) {
+        case (COORDS):
+            strcpy(res, "coords");
+            break;
+        case (INTERM):
+            strcpy(res, "interm");
+            break;
+        case (RELATIVE):
+            strcpy(res, "relative");
+            break;
+        case (EXTRAP):
+            strcpy(res, "extrap");
+            break;
+    }
+    return res;
+}
+
+void debug_location_info_v2(LocationDescriptionV2 *desc) {
+    switch (desc->type) {
+        case (COORDS):
+            print_coords(desc->val);
+            break;
+        case (INTERM):
+            print_interm(desc->val);
+            break;
+        case (RELATIVE):
+            print_relative(desc->val);
+            break;
+        case (EXTRAP):
+            print_extrap(desc->val);
+            break;
+    }
+}
+LocationDescriptionV2 *create_coords_location_desc_v2(char *key, int x, int y) {
+    LocationDescriptionV2 *info = malloc(sizeof(LocationDescriptionV2));
+
+    Coordinates *coords = malloc(sizeof(Coordinates));
+    coords->x = x;
+    coords->y = y;
+
+    info->key = strdup(key);
+    info->type = COORDS;
+    info->val = (void *)coords;
+
+    return info;
+}
+            // locations[(*len)++] = create_relative_location_desc(ref, dx, dy);
+// create_interm_location_desc
+
+LocationDescriptionV2 *create_interm_location_desc_v2(char *key, char *a, char *b) {
+    LocationDescriptionV2 *info = malloc(sizeof(LocationDescriptionV2));
+
+    Intermediate *interm = malloc(sizeof(Intermediate));
+    interm->a = strdup(a);
+    interm->b = strdup(b);
+
+    info->key = strdup(key);
+    info->type = INTERM;
+    info->val = (void *)interm;
+
+    return info;
+}
+
+LocationDescriptionV2 *create_relative_location_desc_v2(char *key, char *ref, int dx, int dy) {
+    LocationDescriptionV2 *info = malloc(sizeof(LocationDescriptionV2));
+
+    Relative *rel = malloc(sizeof(Relative));
+    rel->dx = dx;
+    rel->dy = dy;
+    rel->ref = strdup(ref);
+
+    info->key = strdup(key);
+    info->type = RELATIVE;
+    info->val = (void *)rel;
+
+    return info;
+}
+
+void free_location_description_v2(void *val) {
+    printf("1000\n");
+    LocationDescriptionV2 *desc = val;
+    switch (desc->type) {
+        case (COORDS):
+        case (INTERM):
+            printf("1010\n");
+            free(((Intermediate *)(desc->val))->a);
+            printf("1020\n");
+            free(((Intermediate *)(desc->val))->b);
+            break;
+        case (RELATIVE):
+            printf("1030\n");
+            free(((Relative *)(desc->val))->ref);
+            break;
+        case (EXTRAP):
+            printf("1040\n");
+            printf("Invalid state: EXTRAP\n");
+            exit(1);
+    }
+    printf("1100\n");
+    free(desc->val);
+    printf("1200\n");
+    free(desc->key);
+    printf("1300\n");
+    free(val);
+    printf("1400\n");
+}
+
+LocationDescriptionV2 **get_locations_v3(char *inp, int *len, bool verbose) {
+    LocationDescriptionV2 **locations = malloc(0);
+
+    int i = 0;
+    int line_num = 0;
+    while (inp[i] != '\0') {
+        char *loc = malloc(0);
+
+        i += parse(&(inp[i]), &loc, " ");
+        i += parse_literal(&(inp[i]), " is ");
+
+        if (verbose) printf("loc: %s\n", loc);
+
+        // 'at <x>,<y>\n'
+        if (inp[i] == 'a') {
+            // if (verbose) printf("DEBUG ('a')\n");
+
+            i += parse_literal(&(inp[i]), "at ");
+            int x, y;
+            i += parse_int(&(inp[i]), &x, ",");
+            i++;
+            i += parse_int(&(inp[i]), &y, "\n");
+
+            locations = realloc(locations, (*len + 1) * sizeof(LocationDescriptionV2*));
+            locations[(*len)++] = create_coords_location_desc_v2(loc, x, y);
+            // LocationDescriptionV2 *info = create_coords_location_desc(x, y);
+            // add_row(locations, loc, info);
+
+            if (verbose) printf("Location %s: Coords(%d, %d)\n", loc, x, y);
+        }
+
+        // 'between <a> and <b>
+        else if (inp[i] == 'b') {
+
+            // if (verbose) printf("DEBUG ('b')\n");
+
+            char *a = malloc(0);
+            char *b = malloc(0);
+
+            // if (verbose) printf("DEBUG 100\n");
+
+            i += parse_literal(&(inp[i]), "between ");
+            i += parse(&(inp[i]), &a, " ");
+            i += parse_literal(&(inp[i]), " and ");
+            i += parse(&(inp[i]), &b, "\n");
+
+            // if (verbose) printf("DEBUG 200\n");
+
+            // a -> loc -> b
+            locations = realloc(locations, ((*len) + 1) * sizeof(LocationDescriptionV2*));
+            locations[(*len)++] = create_interm_location_desc_v2(loc, a, b);
+
+            if (verbose) printf("Location %s: Between(%s, %s)\n", loc, a, b);
+        }
+
+        // '+/-<x>,+/-<y> from <a>'
+        else {
+            assert(inp[i] == '+' || inp[i] == '-');
+
+            int dx, dy;
+            char *ref = malloc(0);
+
+            i += parse_int(&(inp[i]), &dx, ",");
+            i++;
+            i += parse_int(&(inp[i]), &dy, " ");
+            i += parse_literal(&(inp[i]), " from ");
+            i += parse(&(inp[i]), &ref, "\n");
+
+            locations = realloc(locations, ((*len) + 1) * sizeof(LocationDescriptionV2*));
+            locations[(*len)++] = create_relative_location_desc_v2(loc, ref, dx, dy);
+
+            if (verbose) printf("Location %s: Relative(%d, %d) from %s\n", loc, dx, dy, ref);
+        }
+        i += parse_literal(&(inp[i]), "\n");
+
+        // hashmap_set(locations, loc, info);
+        free(loc);
+
+        line_num++;
+    }
+    return locations;
+
+}
+
+
 int main() {
     char *contents = read_file("../inputs/day7.txt");
-    HashMap locations = get_locations(contents, false);
+    // TODO: change locations into a list of instructions
+    // BUG: currently each node can hold a max of 1 instruction
+    int locations_len = 0;
+    LocationDescriptionV2 **locations = get_locations_v3(contents, &locations_len, false);
+    // HashMap locations = get_locations(contents, false);
     free(contents);
 
     // HashMapV2 locations = get_locations_v2(contents, false);
@@ -128,7 +366,7 @@ int main() {
 
     // map [node key] -> column index;
     HashMap col_indices = new_hashmap();
-    int max_col_index = 0;
+    int num_cols = 0;
     char **col_names = malloc(0);
 
 
@@ -142,43 +380,7 @@ int main() {
     // int entry_index = hash(key) % HASHMAP_SIZE;
     // printf("entry_index: %d\n", entry_index);
     // HNode *node = col_indices[entry_index];
-    HNode *node;
-    // node->val
-    // printf("node->val: %d\n", *(int*)node->val);
-    // if (node) {
-    //     printf("node is not NULL\n");
-    // } else {
-    //     printf("node is NULL\n");
-    // }
-    // while (node != NULL && strcmp(node->key, key) != 0) {
-    //     printf("Next\n");
-    //     node = node->next;
-    // }
-
-    // return 0;
-    // assert(tmp);
-    // printf("tmp: %d\n", *tmp);
-    // if (!()) {
-    /* add values to new row */
-    // char *new_key = "A";
-    // int *col_index;
-    // if (!(col_index = (int*)hashmap_get(col_indices, new_key))) {
-    //     col_index = malloc(sizeof(int));
-    //     *col_index = ++max_col_index;
-    //     hashmap_set(col_indices, new_key, col_index);
-    // }
-    /***/
-
-    // /* compute cell widths for matrix printing */
-    // int *cell_widths = calloc(xmat_w, sizeof(int));
-    // for (int i = 0; i < xmat_h; i++) {
-    //     for (int j = 0; j < xmat_w; j++) {
-    //         int w = num_digits(xmat[i][j]);
-    //         if (cell_widths[j] == 0 || w > cell_widths[j]) {
-    //             cell_widths[j] = w;
-    //         }
-    //     }
-    // }
+    // HNode *node;
 
     // /* print cell widths */
     // printf("cell_widths: [ ");
@@ -186,15 +388,6 @@ int main() {
     //     printf("%d ", cell_widths[j]);
     // }
     // printf("]\n");
-
-    // /* compute xcol cell width for printing xcol */
-    // int xcol_cell_width = 0;
-    // for (int i = 0; i < xmat_h; i++) {
-    //     int w = num_digits(xcol[i]);
-    //     if (xcol_cell_width == 0 || w > xcol_cell_width) {
-    //         xcol_cell_width = w;
-    //     }
-    // }
 
     // /* print xmat */
     // for (int i = 0; i < xmat_h; i++) {
@@ -221,120 +414,133 @@ int main() {
     /***/
 
 
-    // HNode *node;
-    for (int i = 0; i < HASHMAP_SIZE; i++) {
-        node = locations[i];
-        if (!node) continue;
-        while (node) {
+    // LocationDescriptionV2 *node;
+    printf("locations_len: %d\n", locations_len);
+    // return 0;
+    for (int i = 0; i < locations_len; i++) {
+        // node = locations[i];
 
-            char *key = node->key;
-            LocationDescription *desc = node->val;
+        // char *key = node->key;
+        // printf("key: %s\n", key);
+        LocationDescriptionV2 *desc = locations[i];
+        char *key = desc->key;
 
-            printf("[%s]: ", key);
-            debug_location_info(desc);
-            printf("\n");
+        // printf("[%s]: ", key);
+        // debug_location_info_v2(desc);
+        // printf("\n");
 
-            switch (desc->type) {
-                case (COORDS):
+        switch (desc->type) {
+            case (COORDS):
+                {
                     Coordinates *coords = desc->val;
 
+                    int col = get_column_index(
+                            col_indices, (const char *)key, &num_cols, &col_names);
+
+                    // print_matrix(xmat, xcol, xmat_w, xmat_h);
+                    // for (int i = 0; i < num_cols; i++)
+                    //     printf("%d: %s\n", i, col_names[i]);
+                    // printf("\n");
+
+                    while (col >= xmat_w)
+                        xmat_w = expand_matrix(xmat, xmat_w, xmat_h);
+
                     int *new_row = add_matrix_row(&xmat, &xcol, xmat_w, &xmat_h);
-                    // int *new_row = calloc(0, xmat_w * sizeof(int));
-                    // assert(xmat = realloc(xmat, (xmat_h + 1) * sizeof(int*)));
-                    // assert(xcol = realloc(xcol, (xmat_h + 1) * sizeof(int)));
-                    // xmat[xmat_h] = new_row;
-                    // xcol[xmat_h] = coords->x;
-                    // xmat_h++;
                     xcol[xmat_h - 1] = coords->x;
-
-                    int col_index = get_column_index(
-                            col_indices, (const char *)key, &max_col_index, &col_names);
-                    // int *col_index;
-                    // if (!(col_index = (int*)hashmap_get(col_indices, key))) {
-                    //     col_index = malloc(sizeof(int));
-                    //     *col_index = max_col_index++;
-                    //     hashmap_set(col_indices, key, col_index, free);
-                    //     col_names = realloc(col_names, max_col_index * sizeof(char*));
-                    //     col_names[max_col_index - 1] = strdup(key);
-                    // }
-                    //
-                    new_row[col_index] = 1;
+                    new_row[col] = 1;
 
                     break;
+                }
+            case (INTERM):
+                {
+                    Intermediate *interm = (Intermediate *)desc->val;
 
-                case (INTERM):
-                    Intermediate *interm = desc->val;
+                    int key_ind = get_column_index(
+                            col_indices, (const char *)key, &num_cols, &col_names);
+                    int a_ind = get_column_index(
+                            col_indices, (const char *)interm->a, &num_cols, &col_names);
+                    int b_ind = get_column_index(
+                            col_indices, (const char *)interm->b, &num_cols, &col_names);
 
-                    printf("DEBUG 3000\n");
-                    {
-                        assert(xmat);
-                        printf("DEBUG 3010\n");
-                        int *new_row = add_matrix_row(&xmat, &xcol, xmat_w, &xmat_h);
-                        printf("DEBUG 3050\n");
-                        // int *new_row = calloc(0, xmat_w * sizeof(int));
-                        // assert(xmat = realloc(xmat, (xmat_h + 1) * sizeof(int*)));
-                        // assert(xcol = realloc(xcol, (xmat_h + 1) * sizeof(int)));
-                        // xmat[xmat_h] = new_row;
-                        // xcol[xmat_h] = 0;
-                        // xmat_h++;
+                    // print_matrix(xmat, xcol, xmat_w, xmat_h);
+                    // print_column_labels(col_names, num_cols);
 
-                        int key_ind = get_column_index(
-                                col_indices, (const char *)key, &max_col_index, &col_names);
-                        int a_ind = get_column_index(
-                                col_indices, (const char *)interm->a, &max_col_index, &col_names);
-                        // int b_ind = get_column_index(col_indices, interm->b, &max_col_index, &col_names);
-                        new_row[key_ind] = 2;
-                        printf("DEBUG 3100\n");
-                        new_row[a_ind] = -1;
-                        printf("DEBUG 3200\n");
-                        // new_row[b_ind] = -1;
-                        // new_row
+                    while (key_ind >= xmat_w || a_ind >= xmat_w || b_ind >= xmat_w)
+                        xmat_w = expand_matrix(xmat, xmat_w, xmat_h);
 
-                        // int *col_index;
-                        // if (!(col_index = (int*)hashmap_get(col_indices, key))) {
-                        //     col_index = malloc(sizeof(int));
-                        //     *col_index = max_col_index++;
-                        //     hashmap_set(col_indices, key, col_index, free);
-                        //     col_names = realloc(col_names, max_col_index * sizeof(char*));
-                        //     col_names[max_col_index - 1] = strdup(key);
-                        // }
-                        // new_row[*col_index] = 2;
+                    // print_matrix(xmat, xcol, xmat_w, xmat_h);
+                    // print_column_labels(col_names, num_cols);
 
-                    }
-                    // printf("Not implemented: %s\n", get_location_desc_type(desc));
-                    // exit(1);
+                    assert(xmat);
+                    int *new_row = add_matrix_row(&xmat, &xcol, xmat_w, &xmat_h);
+                    new_row[key_ind] = 2;
+                    new_row[a_ind] = -1;
+                    new_row[b_ind] = -1;
+
                     break;
+                }
 
-                default:
-                    printf("Not implemented: %s\n", get_location_desc_type(desc));
-                    exit(1);
-            }
+            case (RELATIVE):
+                {
+                    Relative *rel = desc->val;
 
-            printf("%d\n");
-            print_matrix(xmat, xcol, xmat_w, xmat_h);
-            // break;
+                    int key_ind = get_column_index(
+                            col_indices, (const char *)key, &num_cols, &col_names);
+                    int ref_ind = get_column_index(
+                            col_indices, (const char *)rel->ref, &num_cols, &col_names);
 
-            node = node->next;
+                    while (key_ind >= xmat_w || ref_ind >= xmat_w)
+                        xmat_w = expand_matrix(xmat, xmat_w, xmat_h);
+
+                    int *new_row = add_matrix_row(&xmat, &xcol, xmat_w, &xmat_h);
+                    new_row[key_ind] = 1;
+                    new_row[ref_ind] = -1;
+
+                    xcol[xmat_h - 1] = rel->dx;
+
+                    break;
+                }
+
+            default:
+                printf("Not implemented: %s\n", get_location_desc_type_v2(desc));
+                exit(1);
         }
-        break;
+
+        // print_matrix(xmat, xcol, xmat_w, xmat_h);
+        // for (int i = 0; i < num_cols; i++)
+        //     printf("%d: %s\n", i, col_names[i]);
+        // printf("\n");
+
     }
 
-    printf("DEBUG 1000\n");
-    // printf("xcol[0]: %d\n", xcol[0]);
+    printf("\n");
     print_matrix(xmat, xcol, xmat_w, xmat_h);
 
-    for (int i = 0; i < max_col_index; i++)
+    for (int i = 0; i < num_cols; i++)
         printf("%d: %s\n", i, col_names[i]);
 
+    printf("DEBUG 100\n");
 
     /* free col_names */
-    for (int i = 0; i < max_col_index; i++)
+    for (int i = 0; i < num_cols; i++)
         free(col_names[i]);
     free(col_names);
     /***/
 
+    printf("DEBUG 200\n");
+
     /* free col_indices */
     free_hashmap(col_indices, free);
 
-    free_hashmap(locations, free_location_description);
+    // free_hashmap(locations, free_location_description);
+
+    printf("DEBUG 300\n");
+
+    /* free locations */
+    for (int i = 0; i < locations_len; i++)
+        free_location_description_v2(locations[i]);
+    printf("DEBUG 400\n");
+    free(locations);
+
+    return 0;
 }

@@ -40,6 +40,7 @@ void free_hashmap(HashMap map, void (*free_val)(void*)) {
         while (node) {
             HNode *next = node->next;
             free(node->key);
+            free_val(node->val);
             free(node);
             node = next;
         }
@@ -49,7 +50,7 @@ void free_hashmap(HashMap map, void (*free_val)(void*)) {
 
 // Usage:
 // hashmap_set(map, "key", val, free_val);
-void hashmap_set(HashMap map, char *key, void *val, void (*free_val)(void*)) {
+void hashmap_set(HashMap map, const char *key, void *val, void (*free_val)(void*)) {
     int entry_index = hash(key) % HASHMAP_SIZE;
     HNode *node = map[entry_index];
     HNode *new_node = malloc(sizeof(HNode));
@@ -73,7 +74,7 @@ void hashmap_set(HashMap map, char *key, void *val, void (*free_val)(void*)) {
 
 // Usage:
 // Value *a = hashmap_get(map, "A");
-void *hashmap_get(HashMap map, char *key) {
+void *hashmap_get(HashMap map, const char *key) {
     int entry_index = hash(key) % HASHMAP_SIZE;
     HNode *node = map[entry_index];
     while (node && strcmp(node->key, key) != 0)
