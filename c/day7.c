@@ -637,8 +637,8 @@ int main() {
 
     // printf("num_target_rows: %d\n", num_target_rows);
     // printf("xmat_h: %d\n", xmat_h);
-    printf("xmat_w: %d\n", xmat_w);
-    printf("%d\n", xmat[542][813]);
+    printf("xmat dim: (%d, %d)\n", xmat_w, xmat_h);
+    // printf("%d\n", xmat[542][813]);
     printf("num_cols: %d\n", num_cols);
     // return 0;
 
@@ -652,7 +652,7 @@ int main() {
 
     bool success = true;
     bool verbose = true;
-    while (true) {
+    while (target_col < num_cols && target_col < xmat_h) {
     // while (target_col < 10) {
 
         int col = 813;
@@ -663,7 +663,9 @@ int main() {
         printf(" ]\n");
 
         verbose = false;
-        if (target_col == 813) {
+        if (target_col == 813 - 1) {
+            print_matrix(xmat, xcol, xmat_w, xmat_h);
+            return 0;
             verbose = true;
 
             // TODO: print column 813
@@ -737,7 +739,7 @@ int main() {
             int lead_coef = xmat[lead_row][target_col];
             int elim_coef = xmat[elim_row][target_col];
             for (int j = 0; j < xmat_w; j++) {
-                long result = xmat[elim_row][j] * lead_coef - xmat[lead_row][j] * elim_coef;
+                long result = (long) xmat[elim_row][j] * lead_coef - (long) xmat[lead_row][j] * elim_coef;
                 assert(result >= INT_MIN && result <= INT_MAX);
                 if (elim_row == 542 && j == 813) {
                     printf("====\n");
@@ -799,6 +801,15 @@ int main() {
             printf("%d: %s\n", i, col_names[i]);
         /***/
     }
+
+    int col = get_column_index(
+            col_indices, "X", &num_cols, &col_names);
+    printf("col: %d\n", col);
+    printf("col(%d): [", col);
+    for (int i = 0; i < xmat_h; i++) {
+        printf("%d ", xmat[i][col]);
+    }
+    printf(" ]\n");
 
     // int row_a = 0;
     // int row_b = 275;
