@@ -5,20 +5,143 @@
 #include <assert.h>
 #include <stdbool.h>
 #include <math.h>
-#include "lib/number-v1.c"
-#include "day7_attempt1.c"
+#include "lib/hash-v2.c"
+#include "lib/read-v1.c"
+#include "lib/parser-v1.c"
+
+enum LocationType { COORDS, INTERM, RELATIVE, EXTRAP };
+
+typedef
+struct Coordinates {
+    int x;
+    int y;
+} Coordinates;
+
+typedef
+struct Intermediate {
+    char *a;
+    char *b;
+} Intermediate;
+
+typedef
+struct Relative {
+    char *ref;
+    int dx;
+    int dy;
+} Relative;
 
 int num_digits(int n) {
+    bool debugging = false;
+    if (debugging) printf("width(%d): ", n);
     int res = 1;
+
     if (n < 0) {
         n *= -1;
         res++;
     }
+
     while (n > 10) {
         n /= 10;
         res++;
     }
+
+    if (debugging) printf("%d\n", res);
+
     return res;
+}
+
+void print_matrix(int **mat, int *col, int w, int h) {
+    /* compute cell widths for matrix printing */
+    int *cell_widths = calloc(w, sizeof(int));
+    for (int i = 0; i < h; i++) {
+        for (int j = 0; j < w; j++) {
+            int w = num_digits(mat[i][j]);
+            if (cell_widths[j] == 0 || w > cell_widths[j]) {
+                cell_widths[j] = w;
+            }
+        }
+    }
+
+    /* compute col cell width for printing col */
+    int col_cell_width = 0;
+    for (int i = 0; i < h; i++) {
+        int w = num_digits(col[i]);
+        if (col_cell_width == 0 || w > col_cell_width) {
+            col_cell_width = w;
+        }
+    }
+
+    static char grey[] = "\e[90m";
+    static char reset[] = "\e[0m";
+
+    for (int i = 0; i < h; i++) {
+        printf("[ ");
+        for (int j = 0; j < w; j++) {
+            if (mat[i][j] == 0) {
+                printf("%s" "%*d " "%s", grey, cell_widths[j], mat[i][j], reset);
+            } else {
+                printf("%*d ", cell_widths[j], mat[i][j]);
+            }
+        }
+        printf("] = [ ");
+        if (col[i] == 0) {
+            printf("%s" "%*d " "%s", grey, col_cell_width, col[i], reset);
+        } else {
+            printf("%*d ", col_cell_width, col[i]);
+        }
+        printf("]\n");
+    }
+
+    free(cell_widths);
+}
+
+void print_matrix_rows(int **mat, int *col, int w, int h, int *rows, int num_rows) {
+    /* compute cell widths for matrix printing */
+    int *cell_widths = calloc(w, sizeof(int));
+    for (int i = 0; i < h; i++) {
+
+        for (int j = 0; j < w; j++) {
+            int w = num_digits(mat[i][j]);
+            if (cell_widths[j] == 0 || w > cell_widths[j]) {
+                cell_widths[j] = w;
+            }
+        }
+    }
+
+    /* compute col cell width for printing col */
+    int col_cell_width = 0;
+    for (int i = 0; i < h; i++) {
+        int w = num_digits(col[i]);
+        if (col_cell_width == 0 || w > col_cell_width) {
+            col_cell_width = w;
+        }
+    }
+
+    static char grey[] = "\e[90m";
+    static char reset[] = "\e[0m";
+
+    for (int i = 0; i < num_rows; i++) {
+        int row = rows[i];
+        printf("%*d) [ ", 3, row);
+
+        for (int j = 0; j < w; j++) {
+            if (mat[row][j] == 0) {
+                printf("%s" "%*d " "%s", grey, cell_widths[j], mat[row][j], reset);
+            } else {
+                printf("%*d ", cell_widths[j], mat[row][j]);
+            }
+        }
+        printf("] = [ ");
+        if (col[row] == 0) {
+            printf("%s" "%*d " "%s", grey, col_cell_width, col[row], reset);
+        } else {
+            printf("%*d ", col_cell_width, col[row]);
+        }
+        printf("]\n");
+    }
+
+    // printf("DEBUG 2\n");
+    free(cell_widths);
 }
 
 int *get_target_rows(int *num_target_rows, const int target_col, const int **mat, const int mat_h) {
@@ -35,6 +158,26 @@ int *get_target_rows(int *num_target_rows, const int target_col, const int **mat
     return target_rows;
 }
 
+void print_row(int *row, int len) {
+    printf("[ ");
+    for (int i = 0; i < len; i++)
+        printf("%d ", row[i]);
+    printf("]\n");
+}
+
+void print_col(int **mat, int col, int len) {
+    printf("[ ");
+    for (int i = 0; i < len; i++)
+        printf("%d ", mat[i][col]);
+    printf("]\n");
+}
+
+void print_column_labels(char **col_names, int mat_w) {
+    for (int i = 0; i < mat_w; i++)
+        printf("%d: %s\n", i, col_names[i]);
+    printf("\n");
+}
+
 int get_column_index(const HashMap col_indices, const char *key, int *max_col_index, char ***col_names) {
     int *col_index;
     if (!(col_index = (int*)hashmap_get(col_indices, key))) {
@@ -47,34 +190,31 @@ int get_column_index(const HashMap col_indices, const char *key, int *max_col_in
     return *col_index;
 }
 
-Number *add_matrix_row(Number ***mat, Number **col, const int w, int *h) {
-    Number *new_row = malloc(w * sizeof(Number));
-    for (int i = 0; i < w; i++)
-        new_row[i] = new_number(0);
-    assert(*mat = realloc(*mat, (*h + 1) * sizeof(Number*)));
-    assert(*col = realloc(*col, (*h + 1) * sizeof(Number)));
+int *add_matrix_row(int ***mat, int **col, const int w, int *h) {
+    int *new_row = calloc(w, sizeof(int));
+    assert(*mat = realloc(*mat, (*h + 1) * sizeof(int*)));
+    assert(*col = realloc(*col, (*h + 1) * sizeof(int)));
     (*mat)[*h] = new_row;
     (*col)[*h] = 0;
     (*h)++;
     return new_row;
 }
 
-
-int expand_matrix(Number **mat, const int w, const int h) {
-    int new_w = 2 * w;
-    for (int i = 0; i < h; i++) {
-        mat[i] = realloc(mat[i], new_w * sizeof(Number));
-        // for each row, realloc size to xmat_wmax, set new positions to 0
-        for (int j = w; j < new_w; j++)
-            mat[i][j] = new_number(0);
-    }
-    return new_w;
+void free_matrix(int **mat, const int h) {
+    for (int i = 0; i < h; i++)
+        free(mat[i]);
+    free(mat);
 }
 
-void free_matrix(Number **mat, const int h) {
-    for (int i = 0; i < h; i++)
-        free(mat[0]);
-    free(mat);
+int expand_matrix(int **mat, const int w, const int h) {
+    int new_w = 2 * w;
+    for (int i = 0; i < h; i++) {
+        mat[i] = realloc(mat[i], new_w * sizeof(int));
+        // for each row, realloc size to mat_wmax, set new positions to 0
+        for (int j = w; j < new_w; j++)
+            mat[i][j] = 0;
+    }
+    return new_w;
 }
 
 void reduce_row(int *row, const int w, int *col_val) {
@@ -91,13 +231,13 @@ void reduce_row(int *row, const int w, int *col_val) {
     }
 }
 
-typedef struct LocationDescriptionV2 {
+typedef struct Location {
     char *key;
     enum LocationType type;
     void* val;          // possible values: Coordinates, Intermediate, Relative
-} LocationDescriptionV2;
+} Location;
 
-char *get_location_desc_type_v2(LocationDescriptionV2 *desc) {
+char *fmt_location_type(Location *desc) {
     static char res[10];
     switch (desc->type) {
         case (COORDS):
@@ -116,24 +256,8 @@ char *get_location_desc_type_v2(LocationDescriptionV2 *desc) {
     return res;
 }
 
-void debug_location_info_v2(LocationDescriptionV2 *desc) {
-    switch (desc->type) {
-        case (COORDS):
-            print_coords(desc->val);
-            break;
-        case (INTERM):
-            print_interm(desc->val);
-            break;
-        case (RELATIVE):
-            print_relative(desc->val);
-            break;
-        case (EXTRAP):
-            print_extrap(desc->val);
-            break;
-    }
-}
-LocationDescriptionV2 *create_coords_location_desc_v2(char *key, int x, int y) {
-    LocationDescriptionV2 *info = malloc(sizeof(LocationDescriptionV2));
+Location *create_coords_location(char *key, int x, int y) {
+    Location *info = malloc(sizeof(Location));
 
     Coordinates *coords = malloc(sizeof(Coordinates));
     coords->x = x;
@@ -146,8 +270,8 @@ LocationDescriptionV2 *create_coords_location_desc_v2(char *key, int x, int y) {
     return info;
 }
 
-LocationDescriptionV2 *create_interm_location_desc_v2(char *key, char *a, char *b) {
-    LocationDescriptionV2 *info = malloc(sizeof(LocationDescriptionV2));
+Location *create_interm_location(char *key, char *a, char *b) {
+    Location *info = malloc(sizeof(Location));
 
     Intermediate *interm = malloc(sizeof(Intermediate));
     interm->a = strdup(a);
@@ -160,8 +284,8 @@ LocationDescriptionV2 *create_interm_location_desc_v2(char *key, char *a, char *
     return info;
 }
 
-LocationDescriptionV2 *create_relative_location_desc_v2(char *key, char *ref, int dx, int dy) {
-    LocationDescriptionV2 *info = malloc(sizeof(LocationDescriptionV2));
+Location *create_relative_location(char *key, char *ref, int dx, int dy) {
+    Location *info = malloc(sizeof(Location));
 
     Relative *rel = malloc(sizeof(Relative));
     rel->dx = dx;
@@ -175,8 +299,8 @@ LocationDescriptionV2 *create_relative_location_desc_v2(char *key, char *ref, in
     return info;
 }
 
-void free_location_description_v2(void *val) {
-    LocationDescriptionV2 *desc = val;
+void free_location(void *val) {
+    Location *desc = val;
     switch (desc->type) {
         case (COORDS):
             break;
@@ -196,8 +320,8 @@ void free_location_description_v2(void *val) {
     free(val);
 }
 
-LocationDescriptionV2 **get_locations_v3(char *inp, int *len, bool verbose) {
-    LocationDescriptionV2 **locations = malloc(0);
+Location **get_locations(char *inp, int *len, bool verbose) {
+    Location **locations = malloc(0);
 
     int i = 0;
     int line_num = 0;
@@ -211,18 +335,15 @@ LocationDescriptionV2 **get_locations_v3(char *inp, int *len, bool verbose) {
 
         // 'at <x>,<y>\n'
         if (inp[i] == 'a') {
-            // if (verbose) printf("DEBUG ('a')\n");
-
             i += parse_literal(&(inp[i]), "at ");
+
             int x, y;
             i += parse_int(&(inp[i]), &x, ",");
             i++;
             i += parse_int(&(inp[i]), &y, "\n");
 
-            locations = realloc(locations, (*len + 1) * sizeof(LocationDescriptionV2*));
-            locations[(*len)++] = create_coords_location_desc_v2(loc, x, y);
-            // LocationDescriptionV2 *info = create_coords_location_desc(x, y);
-            // add_row(locations, loc, info);
+            locations = realloc(locations, (*len + 1) * sizeof(Location*));
+            locations[(*len)++] = create_coords_location(loc, x, y);
 
             if (verbose) printf("Location %s: Coords(%d, %d)\n", loc, x, y);
         }
@@ -230,23 +351,17 @@ LocationDescriptionV2 **get_locations_v3(char *inp, int *len, bool verbose) {
         // 'between <a> and <b>
         else if (inp[i] == 'b') {
 
-            // if (verbose) printf("DEBUG ('b')\n");
-
             char *a = malloc(0);
             char *b = malloc(0);
-
-            // if (verbose) printf("DEBUG 100\n");
 
             i += parse_literal(&(inp[i]), "between ");
             i += parse(&(inp[i]), &a, " ");
             i += parse_literal(&(inp[i]), " and ");
             i += parse(&(inp[i]), &b, "\n");
 
-            // if (verbose) printf("DEBUG 200\n");
-
             // a -> loc -> b
-            locations = realloc(locations, ((*len) + 1) * sizeof(LocationDescriptionV2*));
-            locations[(*len)++] = create_interm_location_desc_v2(loc, a, b);
+            locations = realloc(locations, ((*len) + 1) * sizeof(Location*));
+            locations[(*len)++] = create_interm_location(loc, a, b);
 
             if (verbose) printf("Location %s: Between(%s, %s)\n", loc, a, b);
         }
@@ -264,8 +379,8 @@ LocationDescriptionV2 **get_locations_v3(char *inp, int *len, bool verbose) {
             i += parse_literal(&(inp[i]), " from ");
             i += parse(&(inp[i]), &ref, "\n");
 
-            locations = realloc(locations, ((*len) + 1) * sizeof(LocationDescriptionV2*));
-            locations[(*len)++] = create_relative_location_desc_v2(loc, ref, dx, dy);
+            locations = realloc(locations, ((*len) + 1) * sizeof(Location*));
+            locations[(*len)++] = create_relative_location(loc, ref, dx, dy);
 
             if (verbose) printf("Location %s: Relative(%d, %d) from %s\n", loc, dx, dy, ref);
         }
@@ -280,25 +395,24 @@ LocationDescriptionV2 **get_locations_v3(char *inp, int *len, bool verbose) {
 
 }
 
+enum Dimension { X, Y };
 
-int get_x_coord(char *key, bool verbose) {
-    char *contents = read_file("../inputs/day7.txt");
+
+int get_coord(char *key, enum Dimension dim, char *contents, bool verbose) {
     int locations_len = 0;
-    LocationDescriptionV2 **locations = get_locations_v3(contents, &locations_len, false);
-    free(contents);
+    Location **locations = get_locations(contents, &locations_len, false);
 
     // matrix for location equivalence equations
-    int xmat_w = 2; // starting width: 2
-    int xmat_h = 0; // starting height: 0
+    int mat_w = 2; // starting width: 2
+    int mat_h = 0; // starting height: 0
 
-    // output col for x-coordinates, its length is xmat_h
-    Number *xcol = malloc(0);
+    // output col for x-coordinates, it's length is mat_h
+    int *yvec = malloc(0);
 
-    // xmat is a pointer to a dynamically allocated list of pointers
+    // mat is a pointer to a dynamically allocated list of pointers
     //   each of which point to a dynamically allocated list of integers
     //   each row: int *
-    Number **xmat = malloc(0);
-    // Number *    pointer to a Number
+    int **mat = malloc(0);
 
     // map [node key] -> column index;
     HashMap col_indices = new_hashmap();
@@ -306,7 +420,7 @@ int get_x_coord(char *key, bool verbose) {
     char **col_names = malloc(0);
 
     for (int i = 0; i < locations_len; i++) {
-        LocationDescriptionV2 *desc = locations[i];
+        Location *desc = locations[i];
         char *key = desc->key;
         switch (desc->type) {
             case (COORDS):
@@ -314,10 +428,13 @@ int get_x_coord(char *key, bool verbose) {
                     Coordinates *coords = desc->val;
                     int col = get_column_index(
                             col_indices, (const char *)key, &num_cols, &col_names);
-                    while (col >= xmat_w)
-                        xmat_w = expand_matrix(xmat, xmat_w, xmat_h);
-                    int *new_row = add_matrix_row(&xmat, &xcol, xmat_w, &xmat_h);
-                    xcol[xmat_h - 1] = coords->x;
+                    while (col >= mat_w)
+                        mat_w = expand_matrix(mat, mat_w, mat_h);
+                    int *new_row = add_matrix_row(&mat, &yvec, mat_w, &mat_h);
+                    if (dim == X)
+                        yvec[mat_h - 1] = coords->x;
+                    else
+                        yvec[mat_h - 1] = coords->y;
                     new_row[col] = 1;
                     break;
                 }
@@ -330,10 +447,10 @@ int get_x_coord(char *key, bool verbose) {
                             col_indices, (const char *)interm->a, &num_cols, &col_names);
                     int b_ind = get_column_index(
                             col_indices, (const char *)interm->b, &num_cols, &col_names);
-                    while (key_ind >= xmat_w || a_ind >= xmat_w || b_ind >= xmat_w)
-                        xmat_w = expand_matrix(xmat, xmat_w, xmat_h);
-                    assert(xmat);
-                    int *new_row = add_matrix_row(&xmat, &xcol, xmat_w, &xmat_h);
+                    while (key_ind >= mat_w || a_ind >= mat_w || b_ind >= mat_w)
+                        mat_w = expand_matrix(mat, mat_w, mat_h);
+                    assert(mat);
+                    int *new_row = add_matrix_row(&mat, &yvec, mat_w, &mat_h);
                     new_row[key_ind] = 2;
                     new_row[a_ind] = -1;
                     new_row[b_ind] = -1;
@@ -346,91 +463,34 @@ int get_x_coord(char *key, bool verbose) {
                             col_indices, (const char *)key, &num_cols, &col_names);
                     int ref_ind = get_column_index(
                             col_indices, (const char *)rel->ref, &num_cols, &col_names);
-                    while (key_ind >= xmat_w || ref_ind >= xmat_w)
-                        xmat_w = expand_matrix(xmat, xmat_w, xmat_h);
-                    int *new_row = add_matrix_row(&xmat, &xcol, xmat_w, &xmat_h);
+                    while (key_ind >= mat_w || ref_ind >= mat_w)
+                        mat_w = expand_matrix(mat, mat_w, mat_h);
+                    int *new_row = add_matrix_row(&mat, &yvec, mat_w, &mat_h);
                     new_row[key_ind] = 1;
                     new_row[ref_ind] = -1;
-                    xcol[xmat_h - 1] = rel->dx;
+                    if (dim == X)
+                        yvec[mat_h - 1] = rel->dx;
+                    else
+                        yvec[mat_h - 1] = rel->dy;
                     break;
                 }
             default:
-                printf("Not implemented: %s\n", get_location_desc_type_v2(desc));
+                printf("Not implemented: %s\n", fmt_location_type(desc));
                 exit(1);
         }
     }
 
-    xmat_w = num_cols;
-
-    // for (int i = 0; i < xmat_h; i++) {
-    //     printf("%d\n", xmat[i][0]);
-    // }
-    // printf("%d\n", xmat[542][0]);
-    // for (int i = 0; i < xmat_h; i++) {
-    //     if (xmat[i][0] != 0)
-    //         printf("i: %d\n", i);
-    // }
-    // return 0;
-
-    // int target_col = 0;
-
-    // printf("====== Col %d =====\n", target_col);
-    // int num_target_rows = 0;
-    // int *target_rows = get_target_rows(&num_target_rows, target_col, (const int **)xmat, xmat_h);
-
-    // printf("num_target_rows: %d\n", num_target_rows);
-    // for (int i = 0; i < num_target_rows; i++) {
-    //     printf("%d\n", target_rows[i]);
-    // }
-
-    // printf("\n");
-    // print_matrix_v2(xmat, xcol, 10, xmat_h, target_rows, num_target_rows);
-    //
-    // {
-    //     int lead_row = 0;
-    //     while (xmat[lead_row][target_col] == 0)
-    //         lead_row++;
-    //     // printf("lead_row: %d\n", lead_row);
-    //
-    //     for (int i = 0; i < num_target_rows; i++) {
-    //         if (target_rows[i] == lead_row) continue;
-    //         int elim_row = target_rows[i];
-    //         int lead_coef = xmat[lead_row][target_col];
-    //         int elim_coef = xmat[elim_row][target_col];
-    //         for (int j = 0; j < xmat_w; j++) {
-    //             long result = xmat[elim_row][j] * lead_coef - xmat[lead_row][j] * elim_coef;
-    //             assert(result >= INT_MIN && result <= INT_MAX);
-    //             xmat[elim_row][j] = result;
-    //         }
-    //     }
-    //
-    // }
-    //
-    // printf("\n");
-    // print_matrix_v2(xmat, xcol, 10, xmat_h, target_rows, num_target_rows);
-    // free(target_rows);
-
-    /********************/
-
+    mat_w = num_cols;
 
     int target_col = 0;
     int target_row = 0;
 
-    int xmat_display_w = 20;
+    int mat_display_w = 20;
 
-    // bool verbose = false;
-
-    if (verbose) printf("xmat dim: (%d, %d)\n", xmat_w, xmat_h);
-
-    while (target_col < xmat_w && target_row < xmat_h) {
-
-        // if (verbose) printf("\n====== Col %d =====\n", target_col);
-        // if (verbose) printf("DEBUG 1000\n");
-
+    while (target_col < mat_w && target_row < mat_h) {
         int num_target_rows = 0;
+        int *target_rows = get_target_rows(&num_target_rows, target_col, (const int **)mat, mat_h);
 
-        int *target_rows = get_target_rows(&num_target_rows, target_col, (const int **)xmat, xmat_h);
-        // if (verbose) printf("DEBUG 1020\n");
         // find first row that is all zeros up to target_col
         // and nonzero at target_col
         int lead_row = -1;
@@ -438,62 +498,55 @@ int get_x_coord(char *key, bool verbose) {
             int row = target_rows[i];
             bool skip = false;
             for (int j = 0; j < target_col; j++) {
-                if (xmat[row][j] == 0) continue;
+                if (mat[row][j] == 0) continue;
                 skip = true;
                 break;
             }
-            if (!skip && xmat[row][target_col] != 0) {
+            if (!skip && mat[row][target_col] != 0) {
                 lead_row = row;
                 break;
             }
             row++;
         }
-        // if (verbose) printf("\nlead_row: %d\n", lead_row);
+
         if (lead_row == -1) {
-            // if (verbose) printf("Failed to find lead_row, skipping target col %d\n", target_col);
             target_col++;
             continue;
         }
-        assert(lead_row != -1);
 
         for (int i = 0; i < num_target_rows; i++) {
             if (target_rows[i] == lead_row) continue;
             int elim_row = target_rows[i];
-            int lead_coef = xmat[lead_row][target_col];
-            int elim_coef = xmat[elim_row][target_col];
+            int lead_coef = mat[lead_row][target_col];
+            int elim_coef = mat[elim_row][target_col];
 
-            for (int j = 0; j < xmat_w; j++) {
-                long result = (long) xmat[elim_row][j] * lead_coef - (long) xmat[lead_row][j] * elim_coef;
+            for (int j = 0; j < mat_w; j++) {
+                long result = (long) mat[elim_row][j] * lead_coef - (long) mat[lead_row][j] * elim_coef;
                 assert(result >= INT_MIN && result <= INT_MAX);
-                xmat[elim_row][j] = result;
+                mat[elim_row][j] = result;
             }
 
-            // apply same operation on xcol
+            // apply same operation on yvec
             {
-                long result = (long) xcol[elim_row] * lead_coef - (long) xcol[lead_row] * elim_coef;
+                long result = (long) yvec[elim_row] * lead_coef - (long) yvec[lead_row] * elim_coef;
                 assert(result >= INT_MIN && result <= INT_MAX);
-                xcol[elim_row] = result;
+                yvec[elim_row] = result;
             }
 
-            // reduce_row(xmat[elim_row], xmat_w, &xcol[elim_row]);
-            // xcol[elim
+            reduce_row(mat[elim_row], mat_w, &yvec[elim_row]);
         }
 
         free(target_rows);
 
         // swap lead_row and target_row
-        Number *tmp = xmat[target_row];
-        xmat[target_row] = xmat[lead_row];
-        xmat[lead_row] = tmp;
+        int *tmp = mat[target_row];
+        mat[target_row] = mat[lead_row];
+        mat[lead_row] = tmp;
 
-        // swap the same rows in xcol
-        Number *t = malloc(sizeof(Number));
-        *t = (Number){ .first_digit = xcol[target_row].first_digit, .neg = xcol[target_row].neg };
-        xcol[target_row].first_digit = xcol[lead_row].first_digit;
-        xcol[target_row].neg = xcol[lead_row].neg;
-        xcol[lead_row].first_digit = t->first_digit;
-        xcol[lead_row].neg = t->neg;
-        free(t);
+        // swap the same rows in yvec
+        int t = yvec[target_row];
+        yvec[target_row] = yvec[lead_row];
+        yvec[lead_row] = t;
 
         target_col++;
         target_row++;
@@ -501,31 +554,18 @@ int get_x_coord(char *key, bool verbose) {
 
     int col = get_column_index(
             col_indices, key, &num_cols, &col_names);
-    printf("Not implemented (1)\n");
-    return 1;
-    // int row = -1;
-    // for (int i = 0; i < xmat_h; i++) {
-    //     if (xmat[i][col] != 0) {
-    //         row = i;
-    //         break;
-    //     }
-    // }
+    int row = -1;
+    for (int i = 0; i < mat_h; i++) {
+        if (mat[i][col] != 0) {
+            row = i;
+            break;
+        }
+    }
 
-
-    // printnln(xcol[row]);
-    // printnln(xmat[row][col]);
-    // printf("x: %d\n", xcol[row] / xmat[row][col]);
-
-    // printf("x: %d\n", xcol[row] / xmat[row][col]);
-
-    /* free xcol */
-    free(xcol);
-
-    /* free xmat */
-    free_matrix(xmat, xmat_h);
+    int res = yvec[row] / mat[row][col];
 
     /* free col_names */
-    for (int i = 0; i < xmat_w; i++)
+    for (int i = 0; i < mat_w; i++)
         free(col_names[i]);
     free(col_names);
     /***/
@@ -535,27 +575,29 @@ int get_x_coord(char *key, bool verbose) {
 
     /* free locations */
     for (int i = 0; i < locations_len; i++)
-        free_location_description_v2(locations[i]);
+        free_location(locations[i]);
     free(locations);
 
-    return 0;
+    free_matrix(mat, mat_h);
+    free(yvec);
+
+    return res;
 }
 
+
 int main() {
-    Number *nums = malloc(2 * sizeof(Number));
-    nums[0] = new_number(1);
-    nums[1] = new_number(1288388);
-    char *s = fmtnum(nums[0]);
-    printf("%s\n", s);
-    free(s);
+    char *contents = read_file("../inputs/day7.txt");
 
-    s = fmtnum(nums[1]);
-    printf("%s\n", s);
-    free(s);
+    {
+        int x = get_coord("SHOVEL", X, contents, true);
+        int y = get_coord("SHOVEL", Y, contents, true);
+        printf("Part 1: %d,%d\n", x, y);
+    }
 
-    // get_x_coord("SHOVEL", true);
-    // get_y_coord("SHOVEL", false);
-    // get_x_coord("X", false);
-    // get_y_coord("X", false);
+    int x = get_coord("X", X, contents, false);
+    int y = get_coord("X", Y, contents, false);
+    printf("Part 2: %d,%d\n", x, y);
+
+    free(contents);
     return 0;
 }
