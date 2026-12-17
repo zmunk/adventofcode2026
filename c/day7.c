@@ -70,6 +70,50 @@ void print_matrix(int **mat, int *col, int w, int h) {
 
     free(cell_widths);
 }
+void print_matrix_v2(int **mat, int *col, int w, int h) {
+    /* compute cell widths for matrix printing */
+    int *cell_widths = calloc(w, sizeof(int));
+    for (int i = 0; i < h; i++) {
+        for (int j = 0; j < w; j++) {
+            int w = num_digits(mat[i][j]);
+            if (cell_widths[j] == 0 || w > cell_widths[j]) {
+                cell_widths[j] = w;
+            }
+        }
+    }
+
+    /* compute col cell width for printing col */
+    int col_cell_width = 0;
+    for (int i = 0; i < h; i++) {
+        int w = num_digits(col[i]);
+        if (col_cell_width == 0 || w > col_cell_width) {
+            col_cell_width = w;
+        }
+    }
+
+    static char grey[] = "\e[90m";
+    static char reset[] = "\e[0m";
+
+    for (int i = 0; i < h; i++) {
+        printf("[ ");
+        for (int j = 0; j < w; j++) {
+            if (mat[i][j] == 0) {
+                printf("%s" "%*d " "%s", grey, cell_widths[j], mat[i][j], reset);
+            } else {
+                printf("%*d ", cell_widths[j], mat[i][j]);
+            }
+        }
+        printf("] = [ ");
+        if (col[i] == 0) {
+            printf("%s" "%*d " "%s", grey, col_cell_width, col[i], reset);
+        } else {
+            printf("%*d ", col_cell_width, col[i]);
+        }
+        printf("]\n");
+    }
+
+    free(cell_widths);
+}
 
 void print_column_labels(char **col_names, int num_cols) {
     for (int i = 0; i < num_cols; i++)
@@ -90,28 +134,17 @@ int get_column_index(const HashMap col_indices, const char *key, int *max_col_in
 }
 
 int *add_matrix_row(int ***mat, int **col, const int w, int *h) {
-    printf("DEBUG adding row\n");
-    printf("DEBUG (before) h: %d\n", *h);
     int *new_row = calloc(w, sizeof(int));
-
-    // printf("new row: [ ");
-    // for (int i = 0; i < w; i++) {
-    //     printf("%d ", new_row[i]);
-    // }
-    // printf("]\n");
-
     assert(*mat = realloc(*mat, (*h + 1) * sizeof(int*)));
     assert(*col = realloc(*col, (*h + 1) * sizeof(int)));
     (*mat)[*h] = new_row;
     (*col)[*h] = 0;
     (*h)++;
-    printf("DEBUG (before) h: %d\n", *h);
     return new_row;
 }
 
 
 int expand_matrix(int **mat, const int w, const int h) {
-    printf("DEBUG expanding matrix width: %d -> %d\n", w, 2 * w);
     int new_w = 2 * w;
     for (int i = 0; i < h; i++) {
         mat[i] = realloc(mat[i], new_w * sizeof(int));
@@ -209,32 +242,24 @@ LocationDescriptionV2 *create_relative_location_desc_v2(char *key, char *ref, in
 }
 
 void free_location_description_v2(void *val) {
-    printf("1000\n");
     LocationDescriptionV2 *desc = val;
     switch (desc->type) {
         case (COORDS):
+            break;
         case (INTERM):
-            printf("1010\n");
             free(((Intermediate *)(desc->val))->a);
-            printf("1020\n");
             free(((Intermediate *)(desc->val))->b);
             break;
         case (RELATIVE):
-            printf("1030\n");
             free(((Relative *)(desc->val))->ref);
             break;
-        case (EXTRAP):
-            printf("1040\n");
+        default:
             printf("Invalid state: EXTRAP\n");
             exit(1);
     }
-    printf("1100\n");
     free(desc->val);
-    printf("1200\n");
     free(desc->key);
-    printf("1300\n");
     free(val);
-    printf("1400\n");
 }
 
 LocationDescriptionV2 **get_locations_v3(char *inp, int *len, bool verbose) {
@@ -506,6 +531,9 @@ int main() {
                 exit(1);
         }
 
+        // if (num_cols > 100)
+         //   break;
+
         // print_matrix(xmat, xcol, xmat_w, xmat_h);
         // for (int i = 0; i < num_cols; i++)
         //     printf("%d: %s\n", i, col_names[i]);
@@ -514,12 +542,10 @@ int main() {
     }
 
     printf("\n");
-    print_matrix(xmat, xcol, xmat_w, xmat_h);
+    print_matrix(xmat, xcol, num_cols, xmat_h);
 
     for (int i = 0; i < num_cols; i++)
         printf("%d: %s\n", i, col_names[i]);
-
-    printf("DEBUG 100\n");
 
     /* free col_names */
     for (int i = 0; i < num_cols; i++)
@@ -527,19 +553,14 @@ int main() {
     free(col_names);
     /***/
 
-    printf("DEBUG 200\n");
-
     /* free col_indices */
     free_hashmap(col_indices, free);
 
     // free_hashmap(locations, free_location_description);
 
-    printf("DEBUG 300\n");
-
     /* free locations */
     for (int i = 0; i < locations_len; i++)
         free_location_description_v2(locations[i]);
-    printf("DEBUG 400\n");
     free(locations);
 
     return 0;
