@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <limits.h>
 #include <string.h>
 #include <stdlib.h>
 #include <assert.h>
@@ -70,10 +71,12 @@ void print_matrix(int **mat, int *col, int w, int h) {
 
     free(cell_widths);
 }
-void print_matrix_v2(int **mat, int *col, int w, int h) {
+
+void print_matrix_v2(int **mat, int *col, int w, int h, int *rows, int num_rows) {
     /* compute cell widths for matrix printing */
     int *cell_widths = calloc(w, sizeof(int));
     for (int i = 0; i < h; i++) {
+
         for (int j = 0; j < w; j++) {
             int w = num_digits(mat[i][j]);
             if (cell_widths[j] == 0 || w > cell_widths[j]) {
@@ -94,25 +97,61 @@ void print_matrix_v2(int **mat, int *col, int w, int h) {
     static char grey[] = "\e[90m";
     static char reset[] = "\e[0m";
 
-    for (int i = 0; i < h; i++) {
-        printf("[ ");
+    for (int i = 0; i < num_rows; i++) {
+        int row = rows[i];
+        printf("%*d) [ ", 3, row);
+
         for (int j = 0; j < w; j++) {
-            if (mat[i][j] == 0) {
-                printf("%s" "%*d " "%s", grey, cell_widths[j], mat[i][j], reset);
+            if (mat[row][j] == 0) {
+                printf("%s" "%*d " "%s", grey, cell_widths[j], mat[row][j], reset);
             } else {
-                printf("%*d ", cell_widths[j], mat[i][j]);
+                printf("%*d ", cell_widths[j], mat[row][j]);
             }
         }
         printf("] = [ ");
-        if (col[i] == 0) {
-            printf("%s" "%*d " "%s", grey, col_cell_width, col[i], reset);
+        if (col[row] == 0) {
+            printf("%s" "%*d " "%s", grey, col_cell_width, col[row], reset);
         } else {
-            printf("%*d ", col_cell_width, col[i]);
+            printf("%*d ", col_cell_width, col[row]);
         }
         printf("]\n");
     }
 
+    // printf("DEBUG 2\n");
     free(cell_widths);
+}
+
+int *get_target_rows(int *num_target_rows, const int target_col, const int **mat, const int mat_h) {
+    int len = 0;
+    int *target_rows = malloc(0);
+
+    // target_rows = realloc(target_rows, (len + 1) * sizeof(int));
+    // target_rows[len++) = val;
+    // target_rows[*num_target_rows] = -1;
+
+    bool verbose = false;
+    // if (target_col == 813)
+    //     verbose = true;
+
+    if (verbose) printf("DEBUG 2000\n");
+
+    for (int i = 0; i < mat_h; i++) {
+        if (verbose) printf("DEBUG i: %d, target_col: %d\n", i, target_col);
+        if (mat[i][target_col] == 0) continue;
+        if (verbose) printf("DEBUG 2011\n");
+        target_rows = realloc(target_rows, (len + 1) * sizeof(int));
+        if (verbose) printf("DEBUG 2012\n");
+        target_rows[len++] = i;
+        if (verbose) printf("DEBUG 2013\n");
+        // target_rows = realloc(target_rows, (*num_target_rows + 2) * sizeof(int));
+        // target_rows[(*num_target_rows)++] = i;
+        // target_rows[*num_target_rows] = -1;
+        if (verbose) printf("DEBUG 2010\n");
+    }
+
+    if (verbose) printf("DEBUG 2020\n");
+    *num_target_rows = len;
+    return target_rows;
 }
 
 void print_column_labels(char **col_names, int num_cols) {
@@ -440,7 +479,7 @@ int main() {
 
 
     // LocationDescriptionV2 *node;
-    printf("locations_len: %d\n", locations_len);
+    // printf("locations_len: %d\n", locations_len);
     // return 0;
     for (int i = 0; i < locations_len; i++) {
         // node = locations[i];
@@ -541,11 +580,300 @@ int main() {
 
     }
 
-    printf("\n");
-    print_matrix(xmat, xcol, num_cols, xmat_h);
+    // for (int i = 0; i < xmat_h; i++) {
+    //     printf("%d\n", xmat[i][0]);
+    // }
+    printf("%d\n", xmat[542][0]);
+    // for (int i = 0; i < xmat_h; i++) {
+    //     if (xmat[i][0] != 0)
+    //         printf("i: %d\n", i);
+    // }
+    // return 0;
 
-    for (int i = 0; i < num_cols; i++)
-        printf("%d: %s\n", i, col_names[i]);
+    // int target_col = 0;
+
+    // printf("====== Col %d =====\n", target_col);
+    // int num_target_rows = 0;
+    // int *target_rows = get_target_rows(&num_target_rows, target_col, (const int **)xmat, xmat_h);
+
+    // printf("num_target_rows: %d\n", num_target_rows);
+    // for (int i = 0; i < num_target_rows; i++) {
+    //     printf("%d\n", target_rows[i]);
+    // }
+
+    // printf("\n");
+    // print_matrix_v2(xmat, xcol, 10, xmat_h, target_rows, num_target_rows);
+    //
+    // {
+    //     int lead_row = 0;
+    //     while (xmat[lead_row][target_col] == 0)
+    //         lead_row++;
+    //     // printf("lead_row: %d\n", lead_row);
+    //
+    //     for (int i = 0; i < num_target_rows; i++) {
+    //         if (target_rows[i] == lead_row) continue;
+    //         int elim_row = target_rows[i];
+    //         int lead_coef = xmat[lead_row][target_col];
+    //         int elim_coef = xmat[elim_row][target_col];
+    //         for (int j = 0; j < xmat_w; j++) {
+    //             long result = xmat[elim_row][j] * lead_coef - xmat[lead_row][j] * elim_coef;
+    //             assert(result >= INT_MIN && result <= INT_MAX);
+    //             xmat[elim_row][j] = result;
+    //         }
+    //     }
+    //
+    // }
+    //
+    // printf("\n");
+    // print_matrix_v2(xmat, xcol, 10, xmat_h, target_rows, num_target_rows);
+    // free(target_rows);
+
+    /********************/
+
+
+    int target_col = 0;
+
+    int xmat_display_w = 20;
+
+    // printf("num_target_rows: %d\n", num_target_rows);
+    // printf("xmat_h: %d\n", xmat_h);
+    printf("xmat_w: %d\n", xmat_w);
+    printf("%d\n", xmat[542][813]);
+    printf("num_cols: %d\n", num_cols);
+    // return 0;
+
+    // print column 813
+    printf("col(%d): [", target_col);
+    for (int i = 0; i < xmat_h; i++) {
+        printf("%d ", xmat[i][target_col]);
+    }
+    printf(" ]\n");
+    // return 0;
+
+    bool success = true;
+    bool verbose = true;
+    while (true) {
+    // while (target_col < 10) {
+
+        int col = 813;
+        printf("col(%d): [", col);
+        for (int i = 0; i < xmat_h; i++) {
+            printf("%d ", xmat[i][col]);
+        }
+        printf(" ]\n");
+
+        verbose = false;
+        if (target_col == 813) {
+            verbose = true;
+
+            // TODO: print column 813
+            //
+            int col = target_col - 1;
+            printf("col(%d): [", col);
+            for (int i = 0; i < xmat_h; i++) {
+                printf("%d ", xmat[i][col]);
+            }
+            printf(" ]\n");
+
+            // TODO: print column 813
+            printf("col(%d): [", target_col);
+            for (int i = 0; i < xmat_h; i++) {
+                printf("%d ", xmat[i][target_col]);
+            }
+            printf(" ]\n");
+            //
+
+
+
+        }
+
+        // target_col++;
+        if (verbose) printf("\n====== Col %d =====\n", target_col);
+        if (verbose) printf("DEBUG 1000\n");
+        int num_target_rows = 0;
+
+
+        // if (verbose) printf("%d\n", xmat[542][813]);
+
+        int *target_rows = get_target_rows(&num_target_rows, target_col, (const int **)xmat, xmat_h);
+        if (verbose) {
+            printf("DEBUG 1010\n");
+            printf("\n");
+            print_matrix_v2(xmat, xcol, xmat_display_w, xmat_h, target_rows, num_target_rows);
+        }
+
+        if (verbose) printf("DEBUG 1020\n");
+        // find first row that is all zeros up to target_col
+        // and nonzero at target_col
+        int lead_row = -1;
+        for (int i = 0; i < num_target_rows; i++) {
+            int row = target_rows[i];
+            bool skip = false;
+            for (int j = 0; j < target_col; j++) {
+                if (xmat[row][j] == 0) continue;
+                skip = true;
+                break;
+            }
+            if (!skip && xmat[row][target_col] != 0) {
+                lead_row = row;
+                break;
+            }
+            row++;
+        }
+        if (verbose) printf("\nlead_row: %d\n", lead_row);
+        if (lead_row == -1) {
+            if (verbose) printf("Failed to find lead_row, skipping target col %d\n", target_col);
+            target_col++;
+            continue;
+            // printf("target_col: %d\n", target_col);
+            // success = false;
+            // break;
+        }
+        assert(lead_row != -1);
+
+        for (int i = 0; i < num_target_rows; i++) {
+            if (target_rows[i] == lead_row) continue;
+            int elim_row = target_rows[i];
+            int lead_coef = xmat[lead_row][target_col];
+            int elim_coef = xmat[elim_row][target_col];
+            for (int j = 0; j < xmat_w; j++) {
+                long result = xmat[elim_row][j] * lead_coef - xmat[lead_row][j] * elim_coef;
+                assert(result >= INT_MIN && result <= INT_MAX);
+                if (elim_row == 542 && j == 813) {
+                    printf("====\n");
+                    exit(1);
+                }
+                xmat[elim_row][j] = result;
+            }
+        }
+
+        if (verbose) {
+            printf("\n");
+            print_matrix_v2(xmat, xcol, xmat_display_w, xmat_h, target_rows, num_target_rows);
+        }
+        free(target_rows);
+
+        // printf("\n");
+        // print_matrix(xmat, xcol, 10, 10);
+        // printf("\n");
+        //
+        // printf("SWAPPING ROWS %d <-> %d\n", target_col, lead_row);
+
+        // swap lead_row and row with index target_col
+        int *tmp = xmat[target_col];
+        xmat[target_col] = xmat[lead_row];
+        xmat[lead_row] = tmp;
+
+        // TODO: swap the rows in xcol too
+
+        if (verbose) {
+            printf("\n");
+            print_matrix(xmat, xcol, 80, 40);
+            printf("\n");
+        }
+
+        target_col++;
+    }
+
+    if (verbose) {
+        print_matrix(xmat, xcol, 10, 10);
+
+        printf("num_cols: %d\n", num_cols);
+        
+        // print target_col
+        printf("col(%d): [", target_col);
+        for (int i = 0; i < xmat_h; i++) {
+            printf("%d ", xmat[i][target_col]);
+        }
+        printf(" ]\n");
+
+        printf("col(%d): [", target_col+1);
+        for (int i = 0; i < xmat_h; i++) {
+            printf("%d ", xmat[i][target_col+1]);
+        }
+        printf(" ]\n");
+
+        /* print col labels */
+        for (int i = 0; i < 80; i++)
+        // for (int i = 0; i < num_cols; i++)
+            printf("%d: %s\n", i, col_names[i]);
+        /***/
+    }
+
+    // int row_a = 0;
+    // int row_b = 275;
+    // int col_a = 0;
+
+    // row_a -> leading row for col a
+    // a -> value at (row_a, col_a)
+    // row_b -> row with non-zero value in col a
+    // b -> value at (row_b, col_a)
+    //
+    // replace row_b with row_b * a - row_a * b
+
+    // int a = xmat[row_a][col_a];
+    // int b = xmat[row_b][col_a];
+    // for (int j = 0; j < xmat_w; j++) {
+    //     xmat[row_b][j] = xmat[row_b][j] * a - xmat[row_a][j] * b;
+    // }
+
+    // return 0;
+    //
+    // printf("\n");
+    // print_matrix_v2(xmat, xcol, 10, xmat_h, target_rows, num_target_rows);
+    //
+    // /* column 2 */
+    // // int num_target_rows = 0;
+    // // target_rows = get_target_rows(&num_target_rows, (const int **)xmat, xmat_h);
+    // printf("num_target_rows: %d\n", num_target_rows);
+    // for (int i = 0; i < num_target_rows; i++) {
+    //     printf("%d\n", target_rows[i]);
+    // }
+    // printf("\n");
+    // print_matrix_v2(xmat, xcol, 10, xmat_h, target_rows, num_target_rows);
+    //
+    // int lead_row = 275;
+    // for (int i = 0; i < num_target_rows; i++) {
+    //     int elim_row = target_rows[i];
+    //     // printf("elim_row: %d\n", elim_row);
+    //     if (elim_row == lead_row) continue;
+    //     int target_col = 1;
+    //     int lead_coef = xmat[lead_row][target_col];
+    //     int elim_coef = xmat[elim_row][target_col];
+    //     for (int j = 0; j < xmat_w; j++) {
+    //         long result = xmat[elim_row][j] * lead_coef - xmat[lead_row][j] * elim_coef;
+    //         assert(result >= INT_MIN && result <= INT_MAX);
+    //         xmat[elim_row][j] = result;
+    //     }
+    // }
+    // printf("----\n");
+    // free(target_rows);
+    //
+    // printf("\n");
+    //
+    // print_matrix_v2(xmat, xcol, 10, xmat_h, target_rows, num_target_rows);
+
+
+    // int target_col = 2;
+    // //find first row with nonzero value in target_col
+    // {
+    //     int lead_row = 0;
+    //     while (xmat[lead_row][target_col] == 0)
+    //         lead_row++;
+    //     printf("lead_row: %d\n", lead_row);
+    // }
+    //
+    // int *columns = malloc((2 + 1) * sizeof(int));
+    // columns[0] = 0;
+    // columns[1] = 275;
+    // columns[2] = -1; // terminate
+                     //
+    // free(target_rows);
+
+    /* print col labels */
+    // for (int i = 0; i < num_cols; i++)
+    //     printf("%d: %s\n", i, col_names[i]);
+    /***/
 
     /* free col_names */
     for (int i = 0; i < num_cols; i++)
