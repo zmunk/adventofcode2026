@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdbool.h>
 #include "lib/hash-v2.c"
+#include "lib/read-v1.c"
 // #include "lib/number-v1.c"
 
 /*** day9_attempt1.c ***/
@@ -115,10 +116,34 @@ Trace *new_trace() {
     return trace;
 }
 
-// Trace *get_trace_above(Trace *trace, Grid *grid) {
-//     // TODO
-//
-// }
+void fmt_trace(char *buf, Trace *trace) {
+    if (trace->top_edge.state == CONNECTED && trace->bottom_edge.state == CONNECTED) {
+        strcpy(buf, "│");
+        return;
+    }
+    if (trace->top_edge.state == CONNECTED && trace->left_edge.state == CONNECTED) {
+        strcpy(buf, "┘");
+        return;
+    }
+    if (trace->top_edge.state == CONNECTED && trace->right_edge.state == CONNECTED) {
+        strcpy(buf, "└");
+        return;
+    }
+    if (trace->left_edge.state == CONNECTED && trace->right_edge.state == CONNECTED) {
+        strcpy(buf, "─");
+        return;
+    }
+    if (trace->left_edge.state == CONNECTED && trace->bottom_edge.state == CONNECTED) {
+        strcpy(buf, "┐");
+        return;
+    }
+    if (trace->right_edge.state == CONNECTED && trace->bottom_edge.state == CONNECTED) {
+        strcpy(buf, "┌");
+        return;
+    }
+    strcpy(buf, " ");
+}
+
 
 typedef
 enum TileType {
@@ -143,11 +168,11 @@ struct Grid {
 
 
 /* Grid methods
- *  parse_grid_v2()
+ *  new_grid()
  *  free_grid()
  */
 
-Grid *parse_grid_v2(const char **raw_grid, const int w, const int h) {
+Grid *new_grid(const char **raw_grid, const int w, const int h) {
     Tile **tiles = malloc(h * sizeof(Tile*));
     for (int i = 0; i < h; i++) {
         tiles[i] = calloc(w, sizeof(Tile));
@@ -177,6 +202,35 @@ Grid *parse_grid_v2(const char **raw_grid, const int w, const int h) {
     Grid *grid = malloc(sizeof(Grid));
     *grid = (Grid){.w=w, .h=h, .tiles=tiles};
     return grid;
+}
+
+Grid *copy_grid(const Grid *grid) {
+    Tile **tiles = malloc(grid->h * sizeof(Tile*));
+    for (int i = 0; i < grid->h; i++) {
+        tiles[i] = calloc(grid->w, sizeof(Tile));
+        for (int j = 0; j < grid->w; j++) {
+            Tile *tile = &grid->tiles[i][j];
+            Trace *trace = tile->val;
+
+            Tile *new_tile = &tiles[i][j];
+            new_tile->type = tile->type;
+
+            if (new_tile->type == OBSTRUCTION)
+                continue;
+
+            new_tile->val = new_trace();
+
+            Trace *new_trace = new_tile->val;
+            new_trace->top_edge.state = trace->top_edge.state;
+            new_trace->bottom_edge.state = trace->bottom_edge.state;
+            new_trace->left_edge.state = trace->left_edge.state;
+            new_trace->right_edge.state = trace->right_edge.state;
+        }
+    }
+
+    Grid *new_grid = malloc(sizeof(Grid));
+    *new_grid = (Grid){.w=grid->w, .h=grid->h, .tiles=tiles};
+    return new_grid;
 }
 
 void free_tiles(Tile **tiles, const int h) {
@@ -358,6 +412,7 @@ void print_trace(Trace *trace, int verbose) {
     return;
 }
 
+
 void print_grid(const Grid *grid, int verbose) {
     for (int i = 0; i < grid->h; i++) {
         for (int j = 0; j < grid->w; j++) {
@@ -367,20 +422,14 @@ void print_grid(const Grid *grid, int verbose) {
                     printf("#");
                     break;
                 case TRACE:
-                    {
-                        print_trace(tile->val, verbose);
-                        // Trace *trace = tile->val;
-                        //
-                        //
-                        //
-                        // printf("%s", get_trace_shape(trace));
-                    }
+                    print_trace(tile->val, verbose);
                     break;
             }
         }
         printf("\n");
     }
 }
+
 
 // for each trace, ensure all connected edges are reciprocated by the neighboring
 // trace that shares that edge
@@ -614,6 +663,7 @@ typedef HashMap HashSet;
 /* Interface */
 
 HashSet new_hashset();
+// HashSet *new_hashset_ref();
 void hashset_add(HashSet set, Coords coords);
 bool hashset_contains(HashSet set, Coords coords);
 void free_hashset(HashSet set);
@@ -623,6 +673,10 @@ void free_hashset(HashSet set);
 HashMap new_hashset() {
     return new_hashmap();
 }
+
+// HashMapLinkedListNode ***new_hashset_ref() {
+//     return new_hashmap();
+// }
 
 void free_dummy(void *ptr) {}
 
@@ -637,6 +691,13 @@ void hashset_add(HashMap map, Coords coords) {
     hashmap_set(map, create_hashset_key(coords, key), (void*)&flag, free_dummy);
 }
 
+void hashset_add_verbose(HashMap map, Coords coords) {
+    static int flag = 1;
+    char key[8];
+    hashmap_set(map, create_hashset_key(coords, key), (void*)&flag, free_dummy);
+    printf("[%s]\n", key);
+}
+
 bool hashset_contains(HashMap map, Coords coords) {
     char key[8];
     void *p = hashmap_get(map, create_hashset_key(coords, key));
@@ -648,6 +709,20 @@ void free_hashset(HashMap map) {
 }
 
 /********************/
+
+void debug_hashmap(HashMap map) {
+    for (int i = 0; i < HASHMAP_SIZE; i++) {
+        HNode *node = map[i];
+        while (node) {
+            HNode *next = node->next;
+            // printf("[%s]: %d\n", node->key, *(int *)node->val);
+            // free(node->key);
+            // free_val(node->val);
+            // free(node);
+            node = next;
+        }
+    }
+}
 
 Direction *get_direction_with_edge_state(Trace *trace, EdgeState state) {
     Direction *res, d;
@@ -776,6 +851,301 @@ int get_move_direction(Direction **out, Trace *trace, Coords *coords, HashSet ig
     // if (!d_ptr) return NULL;
 }
 
+void fmt_grid(const Grid *grid, void *highlights, char **out) {
+    static char *grey =   "\e[90m";
+    static char *yellow = "\e[93m";
+    static char *reset =  "\e[0m";
+
+    char hl_key[8];
+    char *buf = malloc(10);
+
+    for (int i = 0; i < grid->h; i++) {
+        for (int j = 0; j < grid->w; j++) {
+            Tile *tile = &grid->tiles[i][j];
+            switch (tile->type) {
+                case OBSTRUCTION:
+                    *out += sprintf(*out, "%s" "#" "%s", grey, reset);
+                    // printf("%s" "#" "%s", grey, reset);
+                    break;
+                case TRACE:
+                    fmt_trace(buf, tile->val);
+                    if (!highlights)  {
+                        *out += sprintf(*out, "%s", buf);
+                        // printf("%s", buf);
+                        break;
+                    }
+                    char *color = hashmap_get(highlights, create_hashset_key((Coords){i, j}, hl_key));
+                    if (!color) {
+                        *out += sprintf(*out, "%s", buf);
+                        // printf("%s", buf);
+                        break;
+                    }
+                    *out += sprintf(*out, "%s" "%s" "%s", color, buf, reset);
+                    // printf("%s" "%s" "%s", color, buf, reset);
+            }
+        }
+        *out += sprintf(*out, "\n");
+        // printf("\n");
+    }
+    free(buf);
+}
+
+void print_grid_v3(const Grid *grid, int verbose, void *highlights) {
+    static char *grey =   "\e[90m";
+    static char *yellow = "\e[93m";
+    static char *reset =  "\e[0m";
+
+    static int screen_height = 30;
+
+    int h = grid->h;
+    if (h > screen_height)
+        h = screen_height;
+
+    char hl_key[8];
+    char *buf = malloc(10);
+
+    for (int i = 0; i < h; i++) {
+        for (int j = 0; j < grid->w; j++) {
+            Tile *tile = &grid->tiles[i][j];
+            switch (tile->type) {
+                case OBSTRUCTION:
+                    printf("%s" "#" "%s", grey, reset);
+                    break;
+                case TRACE:
+                    fmt_trace(buf, tile->val);
+                    if (!highlights) {
+                        printf("%s", buf);
+                        break;
+                    }
+                    char *color = hashmap_get(highlights, create_hashset_key((Coords){i, j}, hl_key));
+                    if (!color) {
+                        printf("%s", buf);
+                        break;
+                    }
+                    printf("%s" "%s" "%s", color, buf, reset);
+            }
+        }
+        printf("\n");
+    }
+    free(buf);
+}
+
+void print_grid_v2(const Grid *grid, int verbose, HashMap highlights) {
+    static char *grey =   "\e[90m";
+    static char *yellow = "\e[93m";
+    static char *reset =  "\e[0m";
+
+    for (int i = 0; i < grid->h; i++) {
+        for (int j = 0; j < grid->w; j++) {
+            Tile *tile = &grid->tiles[i][j];
+            switch (tile->type) {
+                case OBSTRUCTION:
+                    printf("%s" "#" "%s", grey, reset);
+                    break;
+                case TRACE:
+                    {
+                        char key[8];
+                        char *color = hashmap_get(highlights, create_hashset_key((Coords){i, j}, key));
+                        char *buf = malloc(10);
+                        fmt_trace(buf, tile->val);
+                        if (color) {
+                            printf("%s" "%s" "%s", color, buf, reset);
+                        } else {
+                            printf("%s", buf);
+                        }
+                        free(buf);
+                        break;
+                    }
+            }
+        }
+        printf("\n");
+    }
+}
+
+// set loop if found, otherwise leave it as is
+void search_for_loops(Grid *grid, HashSet *loop) {
+    HashSet processed = new_hashset();
+    HashSet path = NULL;
+    for (int i = 0; i < grid->h; i++) {
+        for (int j = 0; j < grid->w; j++) {
+            Trace *t = get_trace(grid, i, j);
+            if (!t) continue;
+            Coords *start_coords = malloc(sizeof(Coords));
+            *start_coords = (Coords){i, j};
+
+            Coords *coords = malloc(sizeof(Coords));
+            *coords = (Coords){start_coords->row, start_coords->col};
+
+            Direction *last_move = NULL;
+
+            path = new_hashset();
+
+            bool loop_found = false;
+
+            /* move in one direction until dead-end or loop */
+            while (true) {
+                if (hashset_contains(processed, *coords) && !hashset_contains(path, *coords)) {
+                    // Dead end
+                    break;
+                }
+
+                hashset_add(path, *coords);
+                hashset_add(processed, *coords);
+
+                Trace *trace = get_trace(grid, coords->row, coords->col);
+                Direction *next_move = follow_trace(trace, coords, last_move);
+
+                if (!next_move) {
+                    // dead end
+                    break;
+                }
+
+                Coords *next_coords = new_coords_in_direction(*coords, *next_move);
+
+                if (last_move)
+                    free(last_move);
+
+                last_move = next_move;
+
+                free(coords);
+                coords = next_coords;
+
+                if (hashset_contains(path, *next_coords)) {
+                    loop_found = true;
+                    break;
+                }
+            }
+
+            free(coords);
+            free(start_coords);
+
+            if (loop_found) {
+                free_hashset(processed);
+                *loop = path;
+                return;
+            }
+
+            free_hashset(path);
+        }
+    }
+}
+
+int check_assumption(const Grid *grid_ref, Coords coords, Direction dir, EdgeState state, int n, int trace_count,
+        char *out, bool verbose) {
+    Grid *grid = copy_grid(grid_ref);
+    int res = update_trace_edge(grid, coords, dir, state);
+    assert(res > 0);
+
+    // bool verbose = true;
+    // out += sprintf(out, "------ assumption %d ------\n", n);
+
+    sync_trace_edges(grid);
+
+    if (verbose) {
+        HashMap map = new_hashmap();
+        char key[8];
+        char *color = malloc(10);
+        strcpy(color, "\e[30;43m");
+        hashmap_set(map, create_hashset_key(coords, key), (void*)color, free);
+        // print_grid_v2(grid, 1, map);
+        fmt_grid(grid, map, &out);
+        // out += sprintf(out, "------ assumption %d ------\n", n);
+        free_hashmap(map, free);
+        // if (verbose) {
+        // }
+
+        static char *cyan = "\e[36m";
+        static char *reset =  "\e[0m";
+
+        // out += sprintf(out, "  " "%s" "│" "%s" "   \n", cyan, reset);
+        out += sprintf(out, "  " "%s" "↓" "%s" "   \n", cyan, reset);
+        // out += sprintf(out, "resolving\n");
+        // if (verbose) printf("resolving\n");
+    }
+
+
+    bool modified = true;
+    while (modified) {
+        modified = false;
+        res = propagate_connections(grid);
+        if (res > 0) modified = true;
+        res = sync_trace_edges(grid);
+        if (res > 0) modified = true;
+    }
+
+    HashSet loop = NULL;
+    search_for_loops(grid, &loop);
+    if (loop) {
+        HashMap highlight = new_hashmap();
+        char key[8];
+        char *color = "\e[31m";
+        int loop_len = 0;
+        for (int i = 0; i < HASHMAP_SIZE; i++) {
+            HNode *node = loop[i];
+            while (node) {
+                HNode *next = node->next;
+                hashmap_set(highlight, node->key, (void*)color, free);
+                loop_len++;
+                node = next;
+            }
+        }
+
+        if (loop_len == trace_count) {
+            if (verbose) fmt_grid(grid, NULL, &out);
+            return 0; // reached goal
+        }
+
+        if (verbose) fmt_grid(grid, highlight, &out);
+
+        // if (verbose) print_grid_v3(grid, 1, highlight);
+        free_hashmap(highlight, free_dummy);
+        free_hashset(loop);
+        return 1;
+    } else {
+
+        if (verbose) fmt_grid(grid, NULL, &out);
+        // out += sprintf(out, "No loop found\n");
+        // if (verbose) printf();
+        return 0;
+    }
+
+    free_grid(grid);
+}
+
+Coords *get_branch(Grid *grid) {
+    // Coords *coords = NULL;
+    for (int i = 0; i < grid->h; i++) {
+        for (int j = 0; j < grid->w; j++) {
+            Tile *tile = &grid->tiles[i][j];
+            if (tile->type != TRACE) continue;
+            Trace *trace = tile->val;
+            if (get_num_possibilities(trace) == 2) {
+                Coords *coords = malloc(sizeof(Coords));
+                *coords = (Coords){i, j};
+                return coords;
+                // coords = malloc(sizeof(Coords));
+                // *coords = (Coords){i, j};
+                // break;
+
+            }
+        }
+        // if (coords) break;
+    }
+    return NULL;
+}
+
+void resolve_grid(Grid *grid) {
+    int res;
+    bool modified = true;
+    while (modified) {
+        modified = false;
+        res = propagate_connections(grid);
+        if (res > 0) modified = true;
+        res = sync_trace_edges(grid);
+        if (res > 0) modified = true;
+    }
+}
+
 int main() {
     char *sample2 =
         "...#..\n"
@@ -785,13 +1155,28 @@ int main() {
         "......\n"
         "...#..\n";
 
+    // char *contents = (char*)malloc(1);
+    char *contents = read_file("../inputs/day9.txt");
+
+    // grid = parse_grid(sample3, &w, &h);
+
+    bool verbose = false;
+
     int w, h;
-    const char **raw_grid = parse_raw_grid(sample2, &w, &h);
-    Grid *grid = parse_grid_v2(raw_grid, w, h);
+
+    const char **raw_grid = parse_raw_grid(contents, &w, &h);
+    // const char **raw_grid = parse_raw_grid(sample2, &w, &h);
+
+    Grid *grid = new_grid(raw_grid, w, h);
     free_raw_grid(raw_grid, h);
 
-    print_grid(grid, 0);
-    printf("-----------------------\n");
+    int trace_count = 0;
+    for (int i = 0; i < grid->h; i++) {
+        for (int j = 0; j < grid->w; j++) {
+            Trace *trace = get_trace(grid, i, j);
+            if (trace) trace_count++;
+        }
+    }
 
     /* run this only at the beginning */
     for (int i = 0; i < grid->h; i++) {
@@ -816,294 +1201,74 @@ int main() {
         }
     }
 
-    int res;
-    bool modified = true;
-    while (modified) {
-        modified = false;
-        res = propagate_connections(grid);
-        if (res > 0) modified = true;
-        res = sync_trace_edges(grid);
-        if (res > 0) modified = true;
-        // res = sync_trace_connected_edges(grid);
-        // if (res > 0) modified = true;
+    resolve_grid(grid);
 
-        print_grid(grid, 0);
-        printf("-----------------------\n");
-    }
+    if (verbose) print_grid_v3(grid, 1, NULL);
 
-    print_grid(grid, 1);
+    while (true) {
+        Coords *coords = get_branch(grid);
+        if (!coords) break;
 
-    // TODO:
-    //   - copy grid
-    //   - find unresolved trace that has 2 possibilities
-    //   - assume first possibility
-    //   - under assumption, see if it leads to immediate contradiction or loop that doesn't traverse the whole grid
-    //     - if failure, rule out assumption in original grid
+        Trace *trace = get_trace(grid, coords->row, coords->col);
+        Direction *d = get_direction_with_edge_state(trace, UNKNOWN);
 
-    // bool found = false;
-    Coords *coords = NULL;
-    for (int i = 0; i < grid->h; i++) {
-        for (int j = 0; j < grid->w; j++) {
-            Tile *tile = &grid->tiles[i][j];
-            if (tile->type != TRACE) continue;
-            Trace *trace = tile->val;
-            // get_num_possibilities(trace);
-            if (get_num_possibilities(trace) == 2) {
-                // printf("(%d, %d)\n", i, j);
-                // printf("%d\n", get_num_possibilities(trace));
-                // Coords c = (Coords){i, j};
-                coords = malloc(sizeof(Coords));
-                *coords = (Coords){i, j};
-                // found = true;
-                break;
+        char *out1 = malloc(100000);
+        char *out2 = malloc(100000);
 
+        int res1 = check_assumption(grid, *coords, *d, CONNECTED, 1, trace_count, out1, verbose);
+        int res2 = check_assumption(grid, *coords, *d, BLOCKED, 2, trace_count, out2, verbose);
+
+        if (verbose) {
+            char *ptr;
+            char *line = strtok_r(out1, "\n", &ptr);
+
+            char *ptr2;
+            char *line2 = strtok_r(out2, "\n", &ptr2);
+
+            static char *cyan = "\e[36m";
+            static char *reset =  "\e[0m";
+
+            printf("  " "%s" "│└──────────────┐" "%s" "   \n", cyan, reset);
+
+            while (line && line2) {
+                printf("%s" "%*s" "%s" "\n", line, 10, " ", line2);
+                line = strtok_r(NULL, "\n", &ptr);
+                line2 = strtok_r(NULL, "\n", &ptr2);
             }
-    // printf("get_num_possibilities(trace): %d\n", get_num_possibilities(trace));
-            // print_trace(tile->val, verbose);
-        }
-        if (coords) break;
-        // if (found) break;
-    }
-    printf("(%d, %d)\n", coords->row, coords->col);
-
-    // TODO: assume possibility
-    Trace *trace = get_trace(grid, coords->row, coords->col);
-    // Direction d;
-    // printf("%d\n", d);
-    Direction *d = get_direction_with_edge_state(trace, UNKNOWN);
-    // Direction *d = NULL;
-    // if (!d && trace->top_edge.state == UNKNOWN) {
-    //     d = malloc(sizeof(Direction));
-    //     *d = UP;
-    //     printf("Direction: up\n");
-    // }
-    // // if (!d && trace->bottom_edge.state == UNKNOWN) {
-    // //     d = malloc(sizeof(Direction));
-    // //     *d = DOWN;
-    // //     printf("Direction: down\n");
-    // // }
-    // if (!d && trace->left_edge.state == UNKNOWN) {
-    //     d = malloc(sizeof(Direction));
-    //     *d = LEFT;
-    //     printf("Direction: left\n");
-    // }
-    // if (!d && trace->right_edge.state == UNKNOWN) {
-    //     d = malloc(sizeof(Direction));
-    //     *d = RIGHT;
-    //     printf("Direction: right\n");
-    // }
-
-    res = update_trace_edge(grid, *coords, *d, CONNECTED);
-    assert(res > 0);
-    free(d);
-    // return 0;
-
-    printf("------ assumption 1 -----------------\n");
-
-    // int res;
-    modified = true;
-    while (modified) {
-        modified = false;
-        res = propagate_connections(grid);
-        if (res > 0) modified = true;
-        res = sync_trace_edges(grid);
-        if (res > 0) modified = true;
-        // res = sync_trace_connected_edges(grid);
-        // if (res > 0) modified = true;
-
-        print_grid(grid, 0);
-        printf("-----------------------\n");
-    }
-
-    print_grid(grid, 1);
-
-    {
-        // HashMap map = new_hashmap();
-        // int flag = 1;
-        // hashmap_set(map, "test", (void*)&flag, free_dummy);
-        // void *a = hashmap_get(map, "test");
-        // if (a) {
-        //     printf("yes\n");
-        // } else {
-        //     printf("no\n");
-        // }
-
-        bool loop_found = false;
-
-        // Trace *start_trace;
-        // Coords *start_coords = malloc(sizeof(Coords));
-        for (int i = 0; i < grid->h; i++) {
-            for (int j = 0; j < grid->w; j++) {
-                Trace *t = get_trace(grid, i, j);
-                if (!t) continue;
-                // start_trace = t;
-                // coords = malloc(sizeof(Coords));
-                Coords *start_coords = malloc(sizeof(Coords));
-                *start_coords = (Coords){i, j};
-
-                HashSet set = new_hashmap();
-
-                // Direction *d;
-                //
-                // Trace *trace = start_trace;
-                // Coords *coords = start_coords;
-                Coords *coords = malloc(sizeof(Coords));
-                *coords = (Coords){start_coords->row, start_coords->col};
-
-                char *buf = malloc(16);
-
-                Direction *last_move = NULL;
-
-                // move in one direction until dead-end or loop
-                while (true) {
-                    hashset_add(set, *coords);
-
-                    Trace *trace = get_trace(grid, coords->row, coords->col);
-                    Direction *next_move = follow_trace(trace, coords, last_move);
-
-                    if (!next_move)
-                    {
-                        printf("Dead end\n");
-                        break;
-                    }
-
-                    printf("Coords: (%d, %d)\n", coords->row, coords->col);
-                    printf("next_move: %s\n", fmt_direction(*next_move, buf));
-
-                    Coords *next_coords = new_coords_in_direction(*coords, *next_move);
-                    if (last_move)
-                        free(last_move);
-                    last_move = next_move;
-
-                    free(coords);
-                    coords = next_coords;
-
-                    if (coords->row == start_coords->row && coords->col == start_coords->col) {
-                        printf("Loop found\n");
-                        loop_found = true;
-                        break;
-                    }
-                }
-
-                free(buf);
-                free(coords);
-                free(start_coords);
-                free_hashset(set);
-
-                // break;
-                // if (hashset_contains(set, coords)) continue;
-
-
-                // hashset_add(set, coords);
+            while (line2) {
+                printf("%*s" "%s" "\n", 16, " ", line2);
+                line2 = strtok_r(NULL, "\n", &ptr2);
             }
+
+            free(out1);
+            free(out2);
         }
 
-        printf("loop_found: %d\n", loop_found);
+        assert(res1 != 0 || res2 != 0);
+        if (res1 == 0) {
+            int res = update_trace_edge(grid, *coords, *d, CONNECTED);
+            assert(res > 0);
+        } else {
+            assert(res2 == 0);
+            int res = update_trace_edge(grid, *coords, *d, BLOCKED);
+            assert(res > 0);
+        }
 
-        // return 0;
-        //
-        // printf("--- Moving in other direction ---\n");
-        //
-        // *coords = (Coords){start_coords->row, start_coords->col};
-        //
-        // while (true) {
-        //     hashset_add(set, *coords);
-        //     Trace *trace = get_trace(grid, coords->row, coords->col);
-        //     Direction *d = NULL;
-        //     int res = get_move_direction(&d, trace, coords, set, start_coords);
-        //     if (res > 0) {
-        //         if (res == 1) printf("Loop found\n");
-        //         else {
-        //             assert(res == 2);
-        //             printf("Hit end\n");
-        //         }
-        //         break;
-        //     }
-        //     printf("Coords: (%d, %d)\n", coords->row, coords->col);
-        //     printf("Direction: %s\n", fmt_direction(*d, buf));
-        //     Coords *next_coords = new_coords_in_direction(*coords, *d);
-        //     free(coords);
-        //     free(d);
-        //     coords = next_coords;
-        // }
+        sync_trace_edges(grid);
+        resolve_grid(grid);
 
-        // // move in other direction until dead-end
-        // while (true) {
-        //     Trace *trace = get_trace(grid, coords->row, coords->col);
-        //     Direction *d = get_move_direction(trace, coords, set);
-        //     if (!d) {
-        //         printf("Hit end\n");
-        //         break;
-        //     }
-        //     printf("Coords: (%d, %d)\n", coords->row, coords->col);
-        //     printf("Direction: %s\n", fmt_direction(*d, buf));
-        //     Coords *next_coords = new_coords_in_direction(*coords, *d);
-        //     free(coords);
-        //     free(d);
-        //     coords = next_coords;
-        //     if (coords->row == start_coords->row && coords->col == start_coords->col) {
-        //         printf("Loop found\n");
-        //         break;
-        //     }
-        //     hashset_add(set, *coords);
-        // }
+        if (verbose) {
+            printf("\n");
+            print_grid_v3(grid, 1, NULL);
+        }
 
-        // printf("Coords: (%d, %d)\n", coords->row, coords->col);
-
-        // strbuf
-
-        // Coords coords = {start_trace->}
-
-        // free(buf);
-        // free(coords);
-        // free(start_coords);
-        // free(start_coords);
-
-        // TODO: follow trace in both connected directions until
-        //   - it hits the starting trace
-        //     - we have found a loop
-        //   - it hits another trace that is in set (this is an invalid state)
-        //   - it terminates
-        // Note: add each trace in path to hashset
-
-        // if (hashset_contains(set, (Coords){5, 4})) {
-        //     printf("yes\n");
-        // } else {
-        //     printf("no\n");
-        // }
-
-        // free_hashset(set);
+        free(coords);
+        fprintf(stderr, ".");
+        // printf(".");
     }
+    printf("\n");
+    print_grid_v3(grid, 1, NULL);
+    printf("---\n");
 
-    // for (int i = 0; i < grid->h; i++) {
-    //     for (int j = 0; j < grid->w; j++) {
-    //         Coords coords = {i, j};
-    //         Trace *trace = get_trace(grid, i, j);
-    //         if (!trace) continue;
-    //         char hashset_key[8];
-    //         sprintf(hashset_key, "%d,%d", coords.row, coords.col);
-    //         printf("hashset_key: %s\n", hashset_key);
-    //
-    //         void *a = hashmap_get(map, hashset_key);
-    //         if (a) {
-    //             printf("yes\n");
-    //         } else {
-    //             printf("no\n");
-    //         }
-    //         hashmap_set(map, hashset_key, (void*)&flag, free_dummy);
-    //     }
-    // }
-
-
-    // free(void_ptr);
-    // free(void_ptr);
-
-    // TODO: validate grid
-    //   - if any loops found,
-    //     - assert len(loop) == count(traces)
-
-    if (coords) free(coords);
-
-    free_grid(grid);
 
 }
