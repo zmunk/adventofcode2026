@@ -53,23 +53,24 @@ Number *new_number(int n) {
     return num;
 }
 
-// TODO
-// Number new_number_from_str(char *s) {
-//     int len = strlen(s);
-//     Digit *first_digit = new_digit(s[len - 1] - '0');
-//     Digit *dig = first_digit;
-//     bool neg = false;
-//     for (int i = len - 2; i >= 0; i--) {
-//         if (s[i] == '-') {
-//             neg = true;
-//             break;
-//         } else {
-//             dig->next = new_digit(s[i] - '0');
-//             dig = dig->next;
-//         }
-//     }
-//     return (Number){ .first_digit = first_digit, .neg = neg };
-// }
+Number *new_number_from_str(char *s) {
+    int len = strlen(s);
+    Digit *first_digit = new_digit(s[len - 1] - '0');
+    Digit *dig = first_digit;
+    bool neg = false;
+    for (int i = len - 2; i >= 0; i--) {
+        if (s[i] == '-') {
+            neg = true;
+            break;
+        } else {
+            dig->next = new_digit(s[i] - '0');
+            dig = dig->next;
+        }
+    }
+    Number *num = malloc(sizeof(Number));
+    *num = (Number){ .first_digit = first_digit, .neg = neg };
+    return num;
+}
 
 Number *copy_number(Number n) {
     Digit *src = n.first_digit;
@@ -165,19 +166,19 @@ void test_addition(void) {
         assert(strcmp(fmtnum(*a), "-14") == 0);
     }
 
-    // {
-    //     Number *a = new_number_from_str("-7007540803");
-    //     Number *b = new_number(2962);
-    //     add_mut(a, b);
-    //     assert(strcmp(fmtnum(*a), "-7007537841") == 0);
-    // }
-    //
-    // {
-    //     Number *a = new_number_from_str("-488");
-    //     Number *b = new_number_from_str("954353850");
-    //     add_mut(a, b);
-    //     assert(strcmp(fmtnum(*a), "954353362") == 0);
-    // }
+    {
+        Number *a = new_number_from_str("-7007540803");
+        Number *b = new_number(2962);
+        add_mut(a, b);
+        assert(strcmp(fmtnum(*a), "-7007537841") == 0);
+    }
+
+    {
+        Number *a = new_number_from_str("-488");
+        Number *b = new_number_from_str("954353850");
+        add_mut(a, b);
+        assert(strcmp(fmtnum(*a), "954353362") == 0);
+    }
 
 }
 
