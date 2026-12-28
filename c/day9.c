@@ -663,7 +663,6 @@ typedef HashMap HashSet;
 /* Interface */
 
 HashSet new_hashset();
-// HashSet *new_hashset_ref();
 void hashset_add(HashSet set, Coords coords);
 bool hashset_contains(HashSet set, Coords coords);
 void free_hashset(HashSet set);
@@ -673,10 +672,6 @@ void free_hashset(HashSet set);
 HashMap new_hashset() {
     return new_hashmap();
 }
-
-// HashMapLinkedListNode ***new_hashset_ref() {
-//     return new_hashmap();
-// }
 
 void free_dummy(void *ptr) {}
 
@@ -695,7 +690,6 @@ void hashset_add_verbose(HashMap map, Coords coords) {
     static int flag = 1;
     char key[8];
     hashmap_set(map, create_hashset_key(coords, key), (void*)&flag, free_dummy);
-    printf("[%s]\n", key);
 }
 
 bool hashset_contains(HashMap map, Coords coords) {
